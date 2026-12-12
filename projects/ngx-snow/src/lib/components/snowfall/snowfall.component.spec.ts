@@ -15,6 +15,8 @@ function createMockCanvasContext(canvas?: HTMLCanvasElement): CanvasRenderingCon
     beginPath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    closePath: vi.fn(),
     arc: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
@@ -22,6 +24,7 @@ function createMockCanvasContext(canvas?: HTMLCanvasElement): CanvasRenderingCon
     setTransform: vi.fn(),
     drawImage: vi.fn(),
     createRadialGradient: vi.fn(() => gradientStub),
+    createLinearGradient: vi.fn(() => gradientStub),
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
@@ -118,5 +121,85 @@ describe('SnowfallComponent', () => {
     const expectedDpr = Math.min(window.devicePixelRatio || 1, 2);
     expect(canvas.width).toBe(Math.round((window.innerWidth || 1024) * expectedDpr));
     expect(canvas.height).toBe(Math.round((window.innerHeight || 768) * expectedDpr));
+  });
+
+  it('should release canvas dimensions (GPU buffer) when disabled or destroyed', () => {
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    expect(canvas.width).toBeGreaterThan(0);
+    expect(canvas.height).toBeGreaterThan(0);
+
+    service.setEnabled(false);
+    fixture.detectChanges();
+
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
+  });
+
+  it('should accept and dynamically update windGusts, cursorRepel, twinkle, and accumulation inputs', () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+    fixture.componentRef.setInput('windGusts', true);
+    fixture.componentRef.setInput('cursorRepel', true);
+    fixture.componentRef.setInput('twinkle', true);
+    fixture.componentRef.setInput('accumulation', true);
+    fixture.detectChanges();
+
+    expect(addSpy).toHaveBeenCalledWith('mousemove', expect.any(Function), { passive: true });
+
+    fixture.componentRef.setInput('cursorRepel', false);
+    fixture.detectChanges();
+
+    expect(removeSpy).toHaveBeenCalledWith('mousemove', expect.any(Function));
+  });
+
+  it('should not call getBoundingClientRect synchronously on mousemove in contained cursorRepel mode', () => {
+    fixture.componentRef.setInput('contained', true);
+    fixture.componentRef.setInput('cursorRepel', true);
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    const rectSpy = vi.spyOn(canvas, 'getBoundingClientRect');
+
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 120, clientY: 80 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 140, clientY: 95 }));
+
+    expect(rectSpy).not.toHaveBeenCalled();
+  });
+
+  it('should suppress interactiveWind and cursorRepel when prefers-reduced-motion is active even if [enabled]="true"', async () => {
+    fixture.destroy();
+    TestBed.resetTestingModule();
+
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes('prefers-reduced-motion') || query.includes('pointer: fine'),
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+
+    const addSpy = vi.spyOn(window, 'addEventListener');
+
+    await TestBed.configureTestingModule({
+      imports: [SnowfallComponent],
+      providers: [provideSnowfall({ alwaysActive: true })],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SnowfallComponent);
+    fixture.componentRef.setInput('enabled', true);
+    fixture.componentRef.setInput('interactiveWind', true);
+    fixture.componentRef.setInput('cursorRepel', true);
+    fixture.componentRef.setInput('windGusts', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeTruthy();
+    expect(addSpy).not.toHaveBeenCalledWith('mousemove', expect.any(Function), expect.anything());
   });
 });

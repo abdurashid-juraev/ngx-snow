@@ -49,6 +49,14 @@ export interface SnowfallConfig {
   themeTransitionAttr?: string;
   /** Enables subtle cursor-driven horizontal wind on fine-pointer devices. Default: `false`. */
   interactiveWind?: boolean;
+  /** Enables periodic organic wind gusts that gently sweep across the snowfall. Default: `false`. */
+  windGusts?: boolean;
+  /** Enables cursor repulsion that softly scatters nearby snowflakes on fine-pointer devices. Default: `false`. */
+  cursorRepel?: boolean;
+  /** Enables gentle opacity twinkling on crystal snowflakes. Default: `false`. */
+  twinkle?: boolean;
+  /** Enables subtle bottom-edge snowdrift accumulation (skipped in `'topbar'` area). Default: `false`. */
+  accumulation?: boolean;
   /** Controls which settings are shown in `<ngx-snowfall-settings />`; `false` locks the setting to its default. */
   controls?: Partial<SnowfallControls>;
   /** When `false`, disables reading from and writing to `localStorage`. Default: `true`. */
@@ -111,6 +119,10 @@ export const DEFAULT_SNOWFALL_CONFIG: ResolvedSnowfallConfig = {
   darkModeSelector: '.dark, [data-theme="dark"], .dark-theme',
   themeTransitionAttr: 'data-theme-transitioning',
   interactiveWind: false,
+  windGusts: false,
+  cursorRepel: false,
+  twinkle: false,
+  accumulation: false,
   controls: DEFAULT_SNOWFALL_CONTROLS,
   persist: true,
 };

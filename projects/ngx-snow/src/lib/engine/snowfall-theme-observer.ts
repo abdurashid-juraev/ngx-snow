@@ -33,6 +33,10 @@ export class SnowfallThemeObserver {
   }
 
   start(): void {
+    if (this.observer || this.mediaQuery) {
+      this.destroy();
+    }
+
     const sync = (): void => {
       const nextDark = this.detectDarkMode();
       if (nextDark !== this.isDark) {

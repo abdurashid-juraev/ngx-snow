@@ -33,6 +33,10 @@ export class App {
   protected readonly isDark = signal(true);
   protected readonly lang = signal<'en' | 'uz'>('en');
   protected readonly interactiveWind = signal(false);
+  protected readonly windGusts = signal(false);
+  protected readonly cursorRepel = signal(false);
+  protected readonly twinkle = signal(false);
+  protected readonly accumulation = signal(false);
   protected readonly topbarOnly = signal(false);
   protected readonly containerSnow = signal(true);
   protected readonly containerShape = signal<'crystal' | 'soft'>('crystal');
@@ -67,6 +71,10 @@ export class App {
     const intensity = this.snowfall.intensity();
     const speed = this.snowfall.speed();
     const wind = this.interactiveWind();
+    const gusts = this.windGusts();
+    const repel = this.cursorRepel();
+    const twinkle = this.twinkle();
+    const accumulation = this.accumulation();
     const hideArea = this.topbarOnly();
     const actMode = this.activationMode();
     const hideOut = this.hideOutOfSeason();
@@ -96,12 +104,23 @@ export class App {
       `  defaultIntensity: ${intensity},`,
       `  defaultSpeed: ${speed},`,
       ...(wind ? [`  interactiveWind: true,`] : []),
+      ...(gusts ? [`  windGusts: true,`] : []),
+      ...(repel ? [`  cursorRepel: true,`] : []),
+      ...(twinkle ? [`  twinkle: true,`] : []),
+      ...(accumulation ? [`  accumulation: true,`] : []),
       ...(hideArea ? [`  controls: { area: false },`] : []),
       `})`,
     ];
 
-    const snowfallTag = wind
-      ? `<ngx-snowfall [interactiveWind]="true" />`
+    const snowfallAttrs = [
+      ...(wind ? [`[interactiveWind]="true"`] : []),
+      ...(gusts ? [`[windGusts]="true"`] : []),
+      ...(repel ? [`[cursorRepel]="true"`] : []),
+      ...(twinkle ? [`[twinkle]="true"`] : []),
+      ...(accumulation ? [`[accumulation]="true"`] : []),
+    ];
+    const snowfallTag = snowfallAttrs.length
+      ? `<ngx-snowfall ${snowfallAttrs.join(' ')} />`
       : `<ngx-snowfall />`;
     const settingsTag = hideArea
       ? `<ngx-snowfall-settings [showArea]="false" />`
@@ -129,6 +148,22 @@ export class App {
 
   protected toggleWind(): void {
     this.interactiveWind.update((current) => !current);
+  }
+
+  protected toggleWindGusts(): void {
+    this.windGusts.update((current) => !current);
+  }
+
+  protected toggleCursorRepel(): void {
+    this.cursorRepel.update((current) => !current);
+  }
+
+  protected toggleTwinkle(): void {
+    this.twinkle.update((current) => !current);
+  }
+
+  protected toggleAccumulation(): void {
+    this.accumulation.update((current) => !current);
   }
 
   protected toggleTopbarOnly(): void {

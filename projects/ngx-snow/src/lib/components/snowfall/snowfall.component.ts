@@ -10,9 +10,10 @@ import {
   effect,
   inject,
   input,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { SnowfallEngine } from '../../engine/snowfall-engine';
+import { SnowfallEngine, SnowfallEngineOptions } from '../../engine/snowfall-engine';
 import {
   MAX_INTENSITY,
   MAX_SPEED,
@@ -124,6 +125,14 @@ export class SnowfallComponent {
   readonly speed = input<number | undefined>(undefined);
   /** Optional override for cursor-driven horizontal wind. Falls back to `SnowfallConfig.interactiveWind`. */
   readonly interactiveWind = input<boolean | undefined>(undefined);
+  /** Optional override for periodic organic wind gusts. Falls back to `SnowfallConfig.windGusts`. */
+  readonly windGusts = input<boolean | undefined>(undefined);
+  /** Optional override for cursor repulsion around nearby snowflakes. Falls back to `SnowfallConfig.cursorRepel`. */
+  readonly cursorRepel = input<boolean | undefined>(undefined);
+  /** Optional override for gentle crystal twinkling. Falls back to `SnowfallConfig.twinkle`. */
+  readonly twinkle = input<boolean | undefined>(undefined);
+  /** Optional override for subtle bottom snowdrift accumulation. Falls back to `SnowfallConfig.accumulation`. */
+  readonly accumulation = input<boolean | undefined>(undefined);
 
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('snowCanvas');
   protected readonly effectiveEnabled = computed(() => this.enabled() ?? this.service.isEnabled());
@@ -137,9 +146,34 @@ export class SnowfallComponent {
     const v = this.speed();
     return v !== undefined ? clamp(v, MIN_SPEED, MAX_SPEED) : this.service.speed();
   });
-  private readonly effectiveWind = computed(
-    () => this.interactiveWind() ?? this.config.interactiveWind
+  private readonly effectiveWind = computed(() =>
+    this.service.prefersReducedMotion() ? false : (this.interactiveWind() ?? this.config.interactiveWind)
   );
+  private readonly effectiveWindGusts = computed(() =>
+    this.service.prefersReducedMotion() ? false : (this.windGusts() ?? this.config.windGusts)
+  );
+  private readonly effectiveCursorRepel = computed(() =>
+    this.service.prefersReducedMotion() ? false : (this.cursorRepel() ?? this.config.cursorRepel)
+  );
+  private readonly effectiveTwinkle = computed(() => this.twinkle() ?? this.config.twinkle);
+  private readonly effectiveAccumulation = computed(
+    () => this.accumulation() ?? this.config.accumulation
+  );
+
+  private readonly engineOptions = computed<SnowfallEngineOptions>(() => ({
+    area: this.effectiveArea(),
+    shape: this.effectiveShape(),
+    intensity: this.effectiveIntensity(),
+    speed: this.effectiveSpeed(),
+    contained: this.contained(),
+    interactiveWind: this.effectiveWind(),
+    windGusts: this.effectiveWindGusts(),
+    cursorRepel: this.effectiveCursorRepel(),
+    twinkle: this.effectiveTwinkle(),
+    accumulation: this.effectiveAccumulation(),
+    darkModeSelector: this.config.darkModeSelector,
+    themeTransitionAttr: this.config.themeTransitionAttr,
+  }));
 
   private engine: SnowfallEngine | null = null;
   private activeCanvas: HTMLCanvasElement | null = null;
@@ -160,16 +194,7 @@ export class SnowfallComponent {
         this.destroyEngine();
         this.activeCanvas = canvasEl;
         this.ngZone.runOutsideAngular(() => {
-          this.engine = new SnowfallEngine(canvasEl, {
-            area: this.effectiveArea(),
-            shape: this.effectiveShape(),
-            intensity: this.effectiveIntensity(),
-            speed: this.effectiveSpeed(),
-            contained: this.contained(),
-            interactiveWind: this.effectiveWind(),
-            darkModeSelector: this.config.darkModeSelector,
-            themeTransitionAttr: this.config.themeTransitionAttr,
-          });
+          this.engine = new SnowfallEngine(canvasEl, untracked(() => this.engineOptions()));
           this.engine.start();
         });
       } else {
@@ -178,19 +203,14 @@ export class SnowfallComponent {
     });
 
     effect(() => {
-      const area = this.effectiveArea();
-      const shape = this.effectiveShape();
-      const intensity = this.effectiveIntensity();
-      const speed = this.effectiveSpeed();
-      const contained = this.contained();
-      const interactiveWind = this.effectiveWind();
+      const options = this.engineOptions();
 
       if (!this.isBrowser || !this.engine) {
         return;
       }
 
       this.ngZone.runOutsideAngular(() => {
-        this.engine?.update({ area, shape, intensity, speed, contained, interactiveWind });
+        this.engine?.update(options);
       });
     });
 

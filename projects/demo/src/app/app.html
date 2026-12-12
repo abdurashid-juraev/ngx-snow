@@ -1,5 +1,9 @@
 <ngx-snowfall
   [interactiveWind]="interactiveWind()"
+  [windGusts]="windGusts()"
+  [cursorRepel]="cursorRepel()"
+  [twinkle]="twinkle()"
+  [accumulation]="accumulation()"
   [area]="topbarOnly() ? 'topbar' : undefined"
 />
 
@@ -54,6 +58,38 @@
         (click)="toggleWind()"
       >
         💨 Wind: {{ interactiveWind() ? 'ON' : 'OFF' }}
+      </button>
+      <button
+        type="button"
+        class="demo-btn"
+        [class.demo-btn-active]="windGusts()"
+        (click)="toggleWindGusts()"
+      >
+        🌬️ Gusts: {{ windGusts() ? 'ON' : 'OFF' }}
+      </button>
+      <button
+        type="button"
+        class="demo-btn"
+        [class.demo-btn-active]="cursorRepel()"
+        (click)="toggleCursorRepel()"
+      >
+        🌀 Repel: {{ cursorRepel() ? 'ON' : 'OFF' }}
+      </button>
+      <button
+        type="button"
+        class="demo-btn"
+        [class.demo-btn-active]="twinkle()"
+        (click)="toggleTwinkle()"
+      >
+        ✨ Twinkle: {{ twinkle() ? 'ON' : 'OFF' }}
+      </button>
+      <button
+        type="button"
+        class="demo-btn"
+        [class.demo-btn-active]="accumulation()"
+        (click)="toggleAccumulation()"
+      >
+        🏔️ Drift: {{ accumulation() ? 'ON' : 'OFF' }}
       </button>
       <button
         type="button"
@@ -168,6 +204,10 @@
         [shape]="containerShape()"
         [intensity]="140"
         [speed]="90"
+        [windGusts]="windGusts()"
+        [cursorRepel]="cursorRepel()"
+        [twinkle]="twinkle()"
+        [accumulation]="accumulation()"
       />
       <div class="demo-container-content">
         <span class="demo-badge demo-container-badge">contained="true"</span>

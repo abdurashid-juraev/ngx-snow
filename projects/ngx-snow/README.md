@@ -56,6 +56,10 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 | `darkModeSelector` | `string` | `'.dark, [data-theme="dark"], .dark-theme'` | Selector checked on `<html>` and `<body>` for dark mode. |
 | `themeTransitionAttr` | `string` | `'data-theme-transitioning'` | Attribute on `<html>` that pauses rendering during theme View Transitions. |
 | `interactiveWind` | `boolean` | `false` | Enables subtle cursor-driven wind on fine-pointer devices. |
+| `windGusts` | `boolean` | `false` | Enables periodic organic wind gusts sweeping across the snowfall. |
+| `cursorRepel` | `boolean` | `false` | Enables cursor repulsion that softly scatters nearby snowflakes on fine-pointer devices. |
+| `twinkle` | `boolean` | `false` | Enables gentle opacity twinkling on crystal snowflakes. |
+| `accumulation` | `boolean` | `false` | Enables subtle bottom-edge snowdrift accumulation (skipped in `'topbar'` area). |
 | `controls` | `Partial<SnowfallControls>` | `{ area: true, shape: true, intensity: true, speed: true }` | Controls which settings are visible in `<ngx-snowfall-settings />`; `false` locks the setting to its default. |
 | `persist` | `boolean` | `true` | Enables/disables `localStorage` persistence. |
 
@@ -80,7 +84,7 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 
 ### Components
 
-- **`<ngx-snowfall [contained]="..." [enabled]="..." [area]="..." [shape]="..." [intensity]="..." [speed]="..." [interactiveWind]="..." />`** — Renders the Canvas 2D overlay (`fixed` `z-index: 50` by default, or `absolute` inside a positioned parent when `[contained]="true"`). All inputs are optional overrides over `SnowfallService` / `SnowfallConfig`.
+- **`<ngx-snowfall [contained]="..." [enabled]="..." [area]="..." [shape]="..." [intensity]="..." [speed]="..." [interactiveWind]="..." [windGusts]="..." [cursorRepel]="..." [twinkle]="..." [accumulation]="..." />`** — Renders the Canvas 2D overlay (`fixed` `z-index: 50` by default, or `absolute` inside a positioned parent when `[contained]="true"`). All inputs are optional overrides over `SnowfallService` / `SnowfallConfig`.
 - **`<ngx-snowfall-settings [labels]="..." [showArea]="..." [showShape]="..." [showIntensity]="..." [showSpeed]="..." />`** — Renders the toggle switch and visible controls (`Area`, `Shape`, `Density`, `Speed`). Hidden controls fall back to `SnowfallConfig.controls`. Pass `Partial<SnowfallLabels>` to customize any label.
 
 ### Seasonal Auto-Off vs. Manual Mode
