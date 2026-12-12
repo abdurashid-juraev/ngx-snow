@@ -1,0 +1,122 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SnowfallService } from '../../services/snowfall.service';
+import { provideSnowfall } from '../../tokens/snowfall.token';
+import { SnowfallComponent } from './snowfall.component';
+
+function createMockCanvasContext(canvas?: HTMLCanvasElement): CanvasRenderingContext2D {
+  const gradientStub = { addColorStop: vi.fn() };
+  return {
+    canvas: canvas ?? ({ width: 1024, height: 768 } as unknown as HTMLCanvasElement),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    rotate: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    clearRect: vi.fn(),
+    setTransform: vi.fn(),
+    drawImage: vi.fn(),
+    createRadialGradient: vi.fn(() => gradientStub),
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    globalAlpha: 1,
+  } as unknown as CanvasRenderingContext2D;
+}
+
+describe('SnowfallComponent', () => {
+  let fixture: ComponentFixture<SnowfallComponent>;
+  let service: SnowfallService;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement
+    ) {
+      return createMockCanvasContext(this);
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [SnowfallComponent],
+      providers: [provideSnowfall({ alwaysActive: true })],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SnowfallComponent);
+    service = TestBed.inject(SnowfallService);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('should render canvas when snowfall is enabled and hide when disabled', () => {
+    expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeTruthy();
+
+    service.setEnabled(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeNull();
+  });
+
+  it('should apply topbar class when area is set to topbar', () => {
+    service.setArea('topbar');
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    expect(canvas).toBeTruthy();
+    expect(canvas.classList.contains('ngx-snowfall-topbar')).toBe(true);
+  });
+
+  it('should allow direct [area] input to override service area', () => {
+    expect(service.area()).toBe('full');
+    fixture.componentRef.setInput('area', 'topbar');
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    expect(canvas).toBeTruthy();
+    expect(canvas.classList.contains('ngx-snowfall-topbar')).toBe(true);
+  });
+
+  it('should apply contained class when [contained] is true', () => {
+    fixture.componentRef.setInput('contained', true);
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    expect(canvas).toBeTruthy();
+    expect(canvas.classList.contains('ngx-snowfall-contained')).toBe(true);
+    expect(canvas.classList.contains('ngx-snowfall-topbar')).toBe(false);
+  });
+
+  it('should allow direct [enabled] input to override service.isEnabled()', () => {
+    service.setEnabled(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeNull();
+
+    fixture.componentRef.setInput('enabled', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeTruthy();
+  });
+
+  it('should properly resize recreated canvas after toggling OFF and back ON', () => {
+    service.setEnabled(false);
+    fixture.detectChanges();
+
+    service.setEnabled(true);
+    fixture.detectChanges();
+
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    expect(canvas).toBeTruthy();
+    const expectedDpr = Math.min(window.devicePixelRatio || 1, 2);
+    expect(canvas.width).toBe(Math.round((window.innerWidth || 1024) * expectedDpr));
+    expect(canvas.height).toBe(Math.round((window.innerHeight || 768) * expectedDpr));
+  });
+});

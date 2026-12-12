@@ -1,0 +1,234 @@
+<ngx-snowfall
+  [interactiveWind]="interactiveWind()"
+  [area]="topbarOnly() ? 'topbar' : undefined"
+/>
+
+<main class="demo-shell">
+  <header class="demo-header">
+    <div>
+      <div class="demo-badges">
+        <span class="demo-badge">ngx-snow v1.0.0</span>
+        <span class="demo-tag">Angular 18–22</span>
+        <span class="demo-tag">Zero UI Deps</span>
+        <span class="demo-tag">SSR-Safe &amp; Signals</span>
+        <span class="demo-tag">MIT</span>
+      </div>
+      <h1>Angular Winter Snowfall Demo</h1>
+      <p class="demo-subtitle">
+        Lightweight HTML5 Canvas 2D parallax snowfall with 64×64 sprite caching, auto dark/light
+        adaptation, and zero CSS conflict with Tailwind, PrimeNG, Bootstrap, or Angular Material.
+      </p>
+      <div class="demo-install">
+        <code>npm install ngx-snow</code>
+        <button type="button" class="demo-mini-btn" (click)="copyInstall()">
+          {{ copiedInstall() ? '✓ Copied' : 'Copy' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="demo-actions">
+      <button type="button" class="demo-btn" (click)="toggleTheme()">
+        {{ isDark() ? '☀️ Light Mode' : '🌙 Dark Mode' }}
+      </button>
+      <button type="button" class="demo-btn" (click)="toggleLang()">
+        🌐 Panel Labels: {{ lang() === 'en' ? 'EN → UZ' : 'UZ → EN' }}
+      </button>
+      <button
+        type="button"
+        class="demo-btn"
+        [class.demo-btn-active]="interactiveWind()"
+        (click)="toggleWind()"
+      >
+        💨 Wind: {{ interactiveWind() ? 'ON' : 'OFF' }}
+      </button>
+      <button
+        type="button"
+        class="demo-btn"
+        [class.demo-btn-active]="topbarOnly()"
+        (click)="toggleTopbarOnly()"
+      >
+        📌 Topbar Only (hide Area UI): {{ topbarOnly() ? 'ON' : 'OFF' }}
+      </button>
+    </div>
+  </header>
+
+  <section class="demo-info-grid">
+    <div class="demo-info-box">
+      <div class="demo-info-head">
+        <code>&lt;ngx-snowfall /&gt;</code>
+        <span class="demo-tag demo-tag-req">Required</span>
+      </div>
+      <p class="demo-muted">
+        <strong>The snowfall renderer</strong> (HTML5 Canvas 2D). Place once in
+        <code>app.html</code> for full-viewport snow, or inside any card with
+        <code>[contained]="true"</code>.
+      </p>
+    </div>
+
+    <div class="demo-info-box">
+      <div class="demo-info-head">
+        <code>&lt;ngx-snowfall-settings /&gt;</code>
+        <span class="demo-tag">Optional</span>
+      </div>
+      <p class="demo-muted">
+        <strong>User control panel</strong> with customizable i18n <code>[labels]</code>. Omit it
+        entirely if you only want to configure snowfall via <code>provideSnowfall()</code> or inputs.
+      </p>
+    </div>
+  </section>
+
+  <section class="demo-grid">
+    <div class="demo-card">
+      <h2>Live Settings Panel</h2>
+      <p class="demo-muted">
+        Customize area, snowflake shape, density, and speed. Preferences persist automatically in
+        <code>localStorage</code>.
+      </p>
+      <ngx-snowfall-settings [labels]="activeLabels()" [showArea]="!topbarOnly()" />
+    </div>
+
+    <div class="demo-card">
+      <h2>Live Signal State</h2>
+      <ul class="demo-state-list">
+        <li>
+          <span>Enabled</span>
+          <strong>{{ snowfall.isEnabled() }}</strong>
+        </li>
+        <li>
+          <span>Area</span>
+          <div class="demo-inline-switch">
+            @if (topbarOnly()) {
+              <strong>topbar <em class="demo-override-note">(override)</em></strong>
+            } @else {
+              <button
+                type="button"
+                class="demo-mini-btn"
+                [class.demo-mini-active]="effectiveArea() === 'full'"
+                (click)="snowfall.setArea('full')"
+              >
+                full
+              </button>
+              <button
+                type="button"
+                class="demo-mini-btn"
+                [class.demo-mini-active]="effectiveArea() === 'topbar'"
+                (click)="snowfall.setArea('topbar')"
+              >
+                topbar
+              </button>
+            }
+          </div>
+        </li>
+        <li>
+          <span>Shape</span>
+          <strong>{{ snowfall.shape() }}</strong>
+        </li>
+        <li>
+          <span>Density</span>
+          <strong>{{ snowfall.intensity() }}%</strong>
+        </li>
+        <li>
+          <span>Speed</span>
+          <strong>{{ snowfall.speed() }}%</strong>
+        </li>
+        <li>
+          <span>Winter Season</span>
+          <strong>{{ snowfall.isWinterSeason() }}</strong>
+        </li>
+        <li>
+          <span>Reduced Motion</span>
+          <strong>{{ snowfall.prefersReducedMotion() }}</strong>
+        </li>
+      </ul>
+      <button type="button" class="demo-btn demo-reset-btn" (click)="snowfall.reset()">
+        Reset Preferences
+      </button>
+    </div>
+  </section>
+
+  <section class="demo-grid demo-row-gap">
+    <div class="demo-card demo-container-card">
+      <ngx-snowfall
+        [contained]="true"
+        [enabled]="containerSnow()"
+        [shape]="containerShape()"
+        [intensity]="140"
+        [speed]="90"
+      />
+      <div class="demo-container-content">
+        <span class="demo-badge demo-container-badge">contained="true"</span>
+        <h2>Container Mode Hero Card</h2>
+        <p class="demo-container-text">
+          Snowfall scoped strictly inside this card using <code>ResizeObserver</code> and
+          <code>[enabled]</code> override, independent of the global page toggle.
+        </p>
+        <div class="demo-actions">
+          <button type="button" class="demo-btn demo-container-btn" (click)="toggleContainerSnow()">
+            {{ containerSnow() ? '⏸ Pause Card Snow' : '▶ Resume Card Snow' }}
+          </button>
+          <button type="button" class="demo-btn demo-container-btn" (click)="toggleContainerShape()">
+            ❄️ Shape: {{ containerShape() }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-card">
+      <div class="demo-code-head">
+        <h2>Live Code Generator</h2>
+        <button type="button" class="demo-btn" (click)="copyCode()">
+          {{ copied() ? '✓ Copied' : '📋 Copy' }}
+        </button>
+      </div>
+      <p class="demo-muted">
+        Updates in real time as you change Activation Mode, Area, Shape, Density, Speed, or Wind.
+      </p>
+      <div class="demo-mode-pills">
+        <button
+          type="button"
+          class="demo-pill"
+          [class.demo-pill-active]="activationMode() === 'seasonal'"
+          (click)="setActivationMode('seasonal')"
+        >
+          ❄️ Seasonal (Auto-Off)
+        </button>
+        <button
+          type="button"
+          class="demo-pill"
+          [class.demo-pill-active]="activationMode() === 'range'"
+          (click)="setActivationMode('range')"
+        >
+          📅 Date Range
+        </button>
+        <button
+          type="button"
+          class="demo-pill"
+          [class.demo-pill-active]="activationMode() === 'manual'"
+          (click)="setActivationMode('manual')"
+        >
+          🎛️ Manual Only
+        </button>
+        <button
+          type="button"
+          class="demo-pill"
+          [class.demo-pill-active]="activationMode() === 'always'"
+          (click)="setActivationMode('always')"
+        >
+          ♾️ Always
+        </button>
+      </div>
+      @if (activationMode() === 'seasonal' || activationMode() === 'range') {
+        <label class="demo-check">
+          <input
+            type="checkbox"
+            [checked]="hideOutOfSeason()"
+            (change)="toggleHideOutOfSeason()"
+          />
+          <span>Hide <code>&lt;ngx-snowfall-settings /&gt;</code> out of season</span>
+        </label>
+      }
+      <p class="demo-mode-note">{{ modeDescription() }}</p>
+      <pre class="demo-code"><code>{{ generatedCode() }}</code></pre>
+    </div>
+  </section>
+</main>
