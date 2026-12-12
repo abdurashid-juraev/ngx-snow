@@ -1,0 +1,41 @@
+name: Publish to npm
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Ensure latest npm for OIDC Trusted Publishing
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run library unit tests
+        run: npx ng test ngx-snow --watch=false
+
+      - name: Build ngx-snow library
+        run: npx ng build ngx-snow
+
+      - name: Publish ngx-snow to npm (Trusted Publisher OIDC)
+        working-directory: dist/ngx-snow
+        run: npm publish --provenance --access public
