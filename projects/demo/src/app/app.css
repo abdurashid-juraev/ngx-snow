@@ -35,6 +35,7 @@
 
 .demo-install {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: 12px;
@@ -43,6 +44,13 @@
   border: 1px solid var(--demo-border);
   background: var(--demo-surface);
   font-size: 13px;
+}
+
+.demo-link {
+  color: var(--demo-accent);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 12px;
 }
 
 h1 {

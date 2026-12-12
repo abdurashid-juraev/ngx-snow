@@ -7,7 +7,7 @@
 
 A lightweight, zero-dependency HTML5 Canvas 2D winter snowfall overlay and themeable settings panel for **Angular 18–22**.
 
-👉 **[Live Interactive Demo](https://abdurashid-juraev.github.io/ngx-snow/)**
+👉 **[Live Interactive Demo](https://abdurashid-juraev.github.io/ngx-snow/)** · **[npm Package](https://www.npmjs.com/package/ngx-snow)** · **[GitHub Repository](https://github.com/abdurashid-juraev/ngx-snow)**
 
 ## Features
 

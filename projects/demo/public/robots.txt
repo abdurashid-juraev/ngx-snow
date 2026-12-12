@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://abdurashid-juraev.github.io/ngx-snow/sitemap.xml
