@@ -1,10 +1,13 @@
 # ngx-snow
 
 [![npm version](https://img.shields.io/npm/v/ngx-snow.svg)](https://www.npmjs.com/package/ngx-snow)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb.svg)](https://abdurashid-juraev.github.io/ngx-snow/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Angular](https://img.shields.io/badge/Angular-18%E2%80%9322-dd0031.svg)](https://angular.dev)
 
 A lightweight, zero-dependency HTML5 Canvas 2D winter snowfall overlay and themeable settings panel for **Angular 18–22**.
+
+👉 **[Live Interactive Demo](https://abdurashid-juraev.github.io/ngx-snow/)**
 
 ## Features
 
