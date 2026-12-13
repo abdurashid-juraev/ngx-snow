@@ -80,6 +80,47 @@ describe('SnowfallComponent', () => {
     expect(canvas.classList.contains('ngx-snowfall-topbar')).toBe(true);
   });
 
+  it('should re-measure canvas via ResizeObserver after switching to topbar (no squashed flakes)', () => {
+    const roCallbacks: Array<() => void> = [];
+    const observed: Element[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          roCallbacks.push(cb);
+        }
+        observe(el: Element): void {
+          observed.push(el);
+        }
+        unobserve(): void {}
+        disconnect = disconnect;
+      }
+    );
+
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    // Simulate stale full-viewport layout at the moment the engine receives the area change.
+    let cssHeight = 768;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(
+      () => ({ width: 1024, height: cssHeight }) as DOMRect
+    );
+
+    service.setArea('topbar');
+    fixture.detectChanges();
+    expect(observed).toContain(canvas);
+
+    // Layout settles: topbar class applied, CSS height is now 150px.
+    cssHeight = 150;
+    roCallbacks.at(-1)?.();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    expect(canvas.height).toBe(Math.round(150 * dpr));
+
+    service.setArea('full');
+    fixture.detectChanges();
+    expect(disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('should allow direct [area] input to override service area', () => {
     expect(service.area()).toBe('full');
     fixture.componentRef.setInput('area', 'topbar');
@@ -239,5 +280,22 @@ describe('SnowfallComponent', () => {
     expect(ssrFixture.nativeElement.getAttribute('ngskiphydration')).toBe('true');
     expect(ssrFixture.nativeElement.querySelector('canvas')).toBeNull();
     ssrFixture.destroy();
+  });
+
+  it('should apply --snow-z-index and --snow-topbar-height from config, inputs, and runtime updateConfig', () => {
+    const canvas = fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas') as HTMLCanvasElement;
+    expect(canvas.style.getPropertyValue('--snow-z-index')).toBe('');
+    expect(canvas.style.getPropertyValue('--snow-topbar-height')).toBe('');
+
+    service.updateConfig({ zIndex: 1200, topbarHeight: 200 });
+    fixture.detectChanges();
+    expect(canvas.style.getPropertyValue('--snow-z-index')).toBe('1200');
+    expect(canvas.style.getPropertyValue('--snow-topbar-height')).toBe('200px');
+
+    fixture.componentRef.setInput('zIndex', 42);
+    fixture.componentRef.setInput('topbarHeight', '10rem');
+    fixture.detectChanges();
+    expect(canvas.style.getPropertyValue('--snow-z-index')).toBe('42');
+    expect(canvas.style.getPropertyValue('--snow-topbar-height')).toBe('10rem');
   });
 });

@@ -5,16 +5,16 @@ const DRIFT_KERNEL = [0.25, 0.6, 1, 0.6, 0.25] as const;
 const DRIFT_KERNEL_HALF = 2;
 
 const DRIFT_PARAMS = {
-  maxHeightFull: 28,
-  maxHeightContained: 20,
-  containedHeightRatio: 0.12,
-  baseDeposit: 0.45,
-  layerDepositStep: 0.25,
-  meltRatePerSec: 0.06,
+  maxHeightFull: 44,
+  maxHeightContained: 28,
+  containedHeightRatio: 0.16,
+  baseDeposit: 1.15,
+  layerDepositStep: 0.6,
+  meltRatePerSec: 0.05,
   smoothRatePerSec: 1.4,
   maxSmoothFactor: 0.25,
   minVisibleHeight: 0.1,
-  gradientHeight: 32,
+  gradientHeight: 48,
 } as const;
 
 /**
@@ -173,23 +173,23 @@ export class SnowdriftLayer {
       let grad: CanvasGradient;
       if (parsed.length >= 2) {
         grad = ctx.createLinearGradient(0, topY, width, height);
-        const alpha = isDark ? 0.78 : 0.56;
+        const alpha = isDark ? 0.86 : 0.68;
         const lastIdx = parsed.length - 1;
         for (let i = 0; i < parsed.length; i++) {
           grad.addColorStop(i / lastIdx, toRgbaString(parsed[i], alpha));
         }
       } else if (parsed.length === 1) {
         grad = ctx.createLinearGradient(0, topY, 0, height);
-        grad.addColorStop(0, toRgbaString(parsed[0], isDark ? 0.82 : 0.62));
-        grad.addColorStop(1, toRgbaString(parsed[0], isDark ? 0.56 : 0.34));
+        grad.addColorStop(0, toRgbaString(parsed[0], isDark ? 0.9 : 0.74));
+        grad.addColorStop(1, toRgbaString(parsed[0], isDark ? 0.68 : 0.46));
       } else {
         grad = ctx.createLinearGradient(0, topY, 0, height);
         if (isDark) {
-          grad.addColorStop(0, 'rgba(240, 248, 255, 0.82)');
-          grad.addColorStop(1, 'rgba(205, 228, 250, 0.58)');
+          grad.addColorStop(0, 'rgba(245, 250, 255, 0.92)');
+          grad.addColorStop(1, 'rgba(210, 232, 252, 0.72)');
         } else {
-          grad.addColorStop(0, 'rgba(186, 218, 247, 0.62)');
-          grad.addColorStop(1, 'rgba(147, 197, 253, 0.34)');
+          grad.addColorStop(0, 'rgba(186, 218, 247, 0.76)');
+          grad.addColorStop(1, 'rgba(147, 197, 253, 0.48)');
         }
       }
 

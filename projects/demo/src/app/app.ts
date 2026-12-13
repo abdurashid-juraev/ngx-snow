@@ -1,50 +1,137 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  PLATFORM_ID,
+  signal,
+} from '@angular/core';
 import {
   DEFAULT_SNOWFALL_COLOR_PRESETS,
   SnowfallColor,
+  SnowfallColorPreset,
   SnowfallComponent,
   SnowfallLabels,
   SnowfallService,
   SnowfallSettingsComponent,
 } from 'ngx-snow';
+import { generateCodeSnippet } from './code-snippets';
+import { CodeToken, CodeTokenType, tokenizeCode } from './code-tokenizer';
+import { DemoIconComponent, DemoIconSpriteComponent } from './demo-icon.component';
+import {
+  ACTIVATION_MODES,
+  ActivationMode,
+  AREA_OPTIONS,
+  AUTO_SWATCH_GRADIENT,
+  CONTAINED_DEFAULTS,
+  ContainerColorMode,
+  COPY_FEEDBACK_MS,
+  DEFAULT_EFFECTS,
+  DEFAULT_SWATCH_COLOR,
+  DEMO_INSTALL_CMD,
+  DEMO_TAGS,
+  DEMO_TOPBAR_HEIGHT,
+  DEMO_VERSION,
+  EffectKey,
+  EffectsState,
+  INTEGRATION_MODES,
+  IntegrationMode,
+  LIVE_EFFECTS,
+  SERVICE_PRESETS,
+  ServicePreset,
+  SHAPE_OPTIONS,
+  THEME_STORAGE_KEY,
+  THEME_TRANSITION_MS,
+  UZ_LABELS,
+} from './demo.constants';
 
-const UZ_LABELS: Partial<SnowfallLabels> = {
-  title: 'Qishki qor yog‘ishi',
-  toggleAriaLabel: 'Qor effektini yoqish yoki o‘chirish',
-  areaLabel: 'Hudud',
-  areaFull: 'Butun ekran',
-  areaTopbar: 'Yuqori qism',
-  shapeLabel: 'Shakl',
-  shapeCrystal: 'Kristall',
-  shapeMixed: 'Aralash',
-  shapeSoft: 'Yumshoq',
-  colorLabel: 'Rang',
-  colorAutoLabel: 'Avto',
-  intensityLabel: 'Zichlik',
-  speedLabel: 'Tezlik',
-};
+export { tokenizeCode };
+export type { CodeToken, CodeTokenType, IntegrationMode };
+
+export interface ColorPresetItem {
+  readonly id: string;
+  readonly label: string;
+  readonly color: SnowfallColor | undefined;
+  readonly swatch: string;
+  readonly active: boolean;
+}
+
+export interface LiveStateItem {
+  readonly label: string;
+  readonly value: string;
+  readonly boolValue?: boolean;
+}
+
+function resolveSwatch(preset: SnowfallColorPreset): string {
+  if (preset.swatch) {
+    return preset.swatch;
+  }
+  const c = preset.color;
+  if (!c) {
+    return AUTO_SWATCH_GRADIENT;
+  }
+  if (typeof c === 'string') {
+    return c;
+  }
+  if (Array.isArray(c)) {
+    return `linear-gradient(135deg, ${c.slice(0, 3).join(', ')})`;
+  }
+  const themeVal = ('dark' in c ? c.dark : undefined) ?? ('light' in c ? c.light : undefined);
+  if (Array.isArray(themeVal)) {
+    return `linear-gradient(135deg, ${themeVal.slice(0, 3).join(', ')})`;
+  }
+  return typeof themeVal === 'string' ? themeVal : DEFAULT_SWATCH_COLOR;
+}
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [SnowfallComponent, SnowfallSettingsComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    SnowfallComponent,
+    SnowfallSettingsComponent,
+    DemoIconComponent,
+    DemoIconSpriteComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
   protected readonly snowfall = inject(SnowfallService);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly isDark = signal(true);
+  protected readonly version = DEMO_VERSION;
+  protected readonly installCmd = DEMO_INSTALL_CMD;
+  protected readonly topbarHeight = DEMO_TOPBAR_HEIGHT;
+  protected readonly demoTags = DEMO_TAGS;
+  protected readonly integrationModes = INTEGRATION_MODES;
+  protected readonly liveEffects = LIVE_EFFECTS;
+  protected readonly activationModes = ACTIVATION_MODES;
+  protected readonly areaOptions = AREA_OPTIONS;
+  protected readonly shapeOptions = SHAPE_OPTIONS;
+  protected readonly servicePresets = SERVICE_PRESETS;
+  protected readonly containedDefaults = CONTAINED_DEFAULTS;
+
+  readonly activeMode = signal<IntegrationMode>('dropin');
+  protected readonly isDark = signal(this.resolveInitialTheme());
   protected readonly lang = signal<'en' | 'uz'>('en');
-  protected readonly interactiveWind = signal(false);
-  protected readonly windGusts = signal(false);
-  protected readonly cursorRepel = signal(false);
-  protected readonly twinkle = signal(false);
-  protected readonly accumulation = signal(false);
-  protected readonly topbarOnly = signal(false);
+  protected readonly effects = signal<EffectsState>({ ...DEFAULT_EFFECTS });
+  protected readonly showWidgetArea = signal(true);
   protected readonly containerSnow = signal(true);
   protected readonly containerShape = signal<'crystal' | 'soft'>('crystal');
-  protected readonly containerColorMode = signal<'auto' | 'gold' | 'aurora'>('auto');
+  protected readonly containerColorMode = signal<ContainerColorMode>('auto');
+  protected readonly copied = signal(false);
+  protected readonly copiedInstall = signal(false);
+  protected readonly activationMode = signal<ActivationMode>('seasonal');
+  protected readonly hideOutOfSeason = signal(true);
+
+  private copyTimerId: ReturnType<typeof setTimeout> | null = null;
+  private copyInstallTimerId: ReturnType<typeof setTimeout> | null = null;
+  private themeTimerId: ReturnType<typeof setTimeout> | null = null;
+
   protected readonly containerColor = computed<SnowfallColor | undefined>(() => {
     const mode = this.containerColorMode();
     if (mode === 'auto') {
@@ -52,41 +139,38 @@ export class App {
     }
     return DEFAULT_SNOWFALL_COLOR_PRESETS.find((preset) => preset.id === mode)?.color;
   });
-  protected readonly copied = signal(false);
-  protected readonly copiedInstall = signal(false);
-  protected readonly activationMode = signal<'seasonal' | 'range' | 'manual' | 'always'>('seasonal');
-  protected readonly hideOutOfSeason = signal(true);
 
-  protected readonly modeDescription = computed(() => {
-    switch (this.activationMode()) {
-      case 'seasonal':
-        return 'Auto-enables in Dec–Feb (winterMonths: [12, 1, 2]) and automatically turns OFF on March 1 without leaking winter state.';
-      case 'range':
-        return 'Active only between exact MM-DD dates (e.g. Dec 15 – Jan 15) and auto-disables afterward.';
-      case 'manual':
-        return 'Starts OFF year-round (even in winter). Only turns ON when the user or your code enables it.';
-      case 'always':
-        return 'Active year-round by default regardless of the current month.';
-    }
-  });
+  protected readonly activeModeMeta = computed(
+    () => INTEGRATION_MODES.find((m) => m.id === this.activeMode()) ?? INTEGRATION_MODES[0]
+  );
+
+  protected readonly activeActivationMeta = computed(
+    () => ACTIVATION_MODES.find((m) => m.id === this.activationMode()) ?? ACTIVATION_MODES[0]
+  );
 
   protected readonly activeLabels = computed<Partial<SnowfallLabels>>(() =>
     this.lang() === 'uz' ? UZ_LABELS : {}
   );
-  protected readonly effectiveArea = computed(() =>
-    this.topbarOnly() ? 'topbar' : this.snowfall.area()
-  );
+
+  protected readonly colorPresetItems = computed<readonly ColorPresetItem[]>(() => {
+    const currentSerialized = JSON.stringify(this.snowfall.color());
+    return DEFAULT_SNOWFALL_COLOR_PRESETS.map((preset) => ({
+      id: preset.id,
+      label: preset.label,
+      color: preset.color,
+      swatch: resolveSwatch(preset),
+      active: JSON.stringify(preset.color) === currentSerialized,
+    }));
+  });
+
   protected readonly activeColorSummary = computed(() => {
     const color = this.snowfall.color();
     if (color === undefined) {
       return 'auto';
     }
-    const serialized = JSON.stringify(color);
-    const matchedPreset = DEFAULT_SNOWFALL_COLOR_PRESETS.find(
-      (preset) => preset.color !== undefined && JSON.stringify(preset.color) === serialized
-    );
-    if (matchedPreset) {
-      return matchedPreset.label;
+    const matched = this.colorPresetItems().find((item) => item.active);
+    if (matched) {
+      return matched.label;
     }
     if (typeof color === 'string') {
       return color;
@@ -97,111 +181,100 @@ export class App {
     return 'theme-aware';
   });
 
-  protected readonly generatedCode = computed(() => {
-    const area = this.topbarOnly() ? 'topbar' : this.snowfall.area();
-    const shape = this.snowfall.shape();
-    const color = this.snowfall.color();
-    const intensity = this.snowfall.intensity();
-    const speed = this.snowfall.speed();
-    const wind = this.interactiveWind();
-    const gusts = this.windGusts();
-    const repel = this.cursorRepel();
-    const twinkle = this.twinkle();
-    const accumulation = this.accumulation();
-    const hideArea = this.topbarOnly();
-    const actMode = this.activationMode();
-    const hideOut = this.hideOutOfSeason();
+  protected readonly liveStateItems = computed<readonly LiveStateItem[]>(() => {
+    const enabled = this.snowfall.isEnabled();
+    const winter = this.snowfall.isWinterSeason();
+    const reducedMotion = this.snowfall.prefersReducedMotion();
 
-    const modeLines: string[] = [];
-    if (actMode === 'seasonal') {
-      modeLines.push(`  mode: 'seasonal',`, `  winterMonths: [12, 1, 2],`);
-      if (!hideOut) {
-        modeLines.push(`  hideSettingsOutOfSeason: false,`);
-      }
-    } else if (actMode === 'range') {
-      modeLines.push(`  mode: 'seasonal',`, `  seasonRange: { start: '12-15', end: '01-15' },`);
-      if (!hideOut) {
-        modeLines.push(`  hideSettingsOutOfSeason: false,`);
-      }
-    } else if (actMode === 'manual') {
-      modeLines.push(`  mode: 'manual',`);
-    } else {
-      modeLines.push(`  mode: 'always',`);
-    }
-
-    const configLines = [
-      `provideSnowfall({`,
-      ...modeLines,
-      `  defaultArea: '${area}',`,
-      `  defaultShape: '${shape}',`,
-      ...(color !== undefined ? [`  defaultColor: ${JSON.stringify(color)},`] : []),
-      `  defaultIntensity: ${intensity},`,
-      `  defaultSpeed: ${speed},`,
-      ...(wind ? [`  interactiveWind: true,`] : []),
-      ...(gusts ? [`  windGusts: true,`] : []),
-      ...(repel ? [`  cursorRepel: true,`] : []),
-      ...(twinkle ? [`  twinkle: true,`] : []),
-      ...(accumulation ? [`  accumulation: true,`] : []),
-      ...(hideArea ? [`  controls: { area: false },`] : []),
-      `})`,
+    return [
+      { label: 'enabled', value: String(enabled), boolValue: enabled },
+      { label: 'area', value: this.snowfall.area() },
+      { label: 'shape', value: this.snowfall.shape() },
+      { label: 'color', value: this.activeColorSummary() },
+      { label: 'density', value: `${this.snowfall.intensity()}%` },
+      { label: 'speed', value: `${this.snowfall.speed()}%` },
+      { label: 'winter', value: String(winter), boolValue: winter },
+      { label: 'reducedMotion', value: String(reducedMotion), boolValue: reducedMotion },
     ];
-
-    const snowfallAttrs = [
-      ...(wind ? [`[interactiveWind]="true"`] : []),
-      ...(gusts ? [`[windGusts]="true"`] : []),
-      ...(repel ? [`[cursorRepel]="true"`] : []),
-      ...(twinkle ? [`[twinkle]="true"`] : []),
-      ...(accumulation ? [`[accumulation]="true"`] : []),
-    ];
-    const snowfallTag = snowfallAttrs.length
-      ? `<ngx-snowfall ${snowfallAttrs.join(' ')} />`
-      : `<ngx-snowfall />`;
-    const settingsTag = hideArea
-      ? `<ngx-snowfall-settings [showArea]="false" />`
-      : `<ngx-snowfall-settings />`;
-
-    return `// app.config.ts\n${configLines.join('\n')}\n\n<!-- app.html -->\n${snowfallTag}\n${settingsTag}`;
   });
 
+  readonly generatedCode = computed(() =>
+    generateCodeSnippet({
+      mode: this.activeMode(),
+      isEnabled: this.snowfall.isEnabled(),
+      area: this.snowfall.area(),
+      shape: this.snowfall.shape(),
+      color: this.snowfall.color(),
+      intensity: this.snowfall.intensity(),
+      speed: this.snowfall.speed(),
+      effects: this.effects(),
+      lang: this.lang(),
+      showWidgetArea: this.showWidgetArea(),
+      activationMode: this.activationMode(),
+      hideOutOfSeason: this.hideOutOfSeason(),
+      containerSnow: this.containerSnow(),
+      containerShape: this.containerShape(),
+      containerColor: this.containerColor(),
+    })
+  );
+
+  readonly highlightedTokens = computed(() => tokenizeCode(this.generatedCode()));
+
   constructor() {
-    this.applyThemeClass(this.isDark());
+    if (this.isBrowser) {
+      this.applyThemeClass(this.isDark());
+    }
+    this.destroyRef.onDestroy(() => {
+      if (this.copyTimerId !== null) clearTimeout(this.copyTimerId);
+      if (this.copyInstallTimerId !== null) clearTimeout(this.copyInstallTimerId);
+      if (this.themeTimerId !== null) clearTimeout(this.themeTimerId);
+    });
+  }
+
+  setMode(mode: IntegrationMode): void {
+    this.activeMode.set(mode);
   }
 
   protected toggleTheme(): void {
     const nextDark = !this.isDark();
+    this.isDark.set(nextDark);
+    if (!this.isBrowser) {
+      return;
+    }
+
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+
     const html = document.documentElement;
     html.setAttribute('data-theme-transitioning', '');
-    this.isDark.set(nextDark);
     this.applyThemeClass(nextDark);
-    setTimeout(() => html.removeAttribute('data-theme-transitioning'), 260);
+
+    if (this.themeTimerId !== null) {
+      clearTimeout(this.themeTimerId);
+    }
+    this.themeTimerId = setTimeout(() => {
+      html.removeAttribute('data-theme-transitioning');
+      this.themeTimerId = null;
+    }, THEME_TRANSITION_MS);
   }
 
   protected toggleLang(): void {
     this.lang.update((current) => (current === 'en' ? 'uz' : 'en'));
   }
 
-  protected toggleWind(): void {
-    this.interactiveWind.update((current) => !current);
+  protected toggleEffect(key: EffectKey): void {
+    const nextValue = !this.effects()[key];
+    this.effects.update((current) => ({ ...current, [key]: nextValue }));
+    if (key === 'accumulation' && nextValue && this.snowfall.area() === 'topbar') {
+      this.snowfall.setArea('full');
+    }
   }
 
-  protected toggleWindGusts(): void {
-    this.windGusts.update((current) => !current);
-  }
-
-  protected toggleCursorRepel(): void {
-    this.cursorRepel.update((current) => !current);
-  }
-
-  protected toggleTwinkle(): void {
-    this.twinkle.update((current) => !current);
-  }
-
-  protected toggleAccumulation(): void {
-    this.accumulation.update((current) => !current);
-  }
-
-  protected toggleTopbarOnly(): void {
-    this.topbarOnly.update((current) => !current);
+  protected toggleShowWidgetArea(): void {
+    this.showWidgetArea.update((current) => !current);
   }
 
   protected toggleContainerSnow(): void {
@@ -218,7 +291,7 @@ export class App {
     );
   }
 
-  protected setActivationMode(mode: 'seasonal' | 'range' | 'manual' | 'always'): void {
+  protected setActivationMode(mode: ActivationMode): void {
     this.activationMode.set(mode);
   }
 
@@ -226,16 +299,69 @@ export class App {
     this.hideOutOfSeason.update((current) => !current);
   }
 
-  protected copyCode(): void {
-    navigator.clipboard?.writeText(this.generatedCode());
-    this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 1800);
+  protected onIntensityInput(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.snowfall.setIntensity(value);
   }
 
-  protected copyInstall(): void {
-    navigator.clipboard?.writeText('npm install ngx-snow');
-    this.copiedInstall.set(true);
-    setTimeout(() => this.copiedInstall.set(false), 1800);
+  protected onSpeedInput(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.snowfall.setSpeed(value);
+  }
+
+  protected applyServicePreset(preset: ServicePreset): void {
+    this.snowfall.setEnabled(true);
+    this.snowfall.setIntensity(preset.intensity);
+    this.snowfall.setSpeed(preset.speed);
+  }
+
+  protected async copyCode(): Promise<void> {
+    if (!this.isBrowser || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(this.generatedCode());
+      this.copied.set(true);
+      if (this.copyTimerId !== null) clearTimeout(this.copyTimerId);
+      this.copyTimerId = setTimeout(() => {
+        this.copied.set(false);
+        this.copyTimerId = null;
+      }, COPY_FEEDBACK_MS);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
+
+  protected async copyInstall(): Promise<void> {
+    if (!this.isBrowser || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(this.installCmd);
+      this.copiedInstall.set(true);
+      if (this.copyInstallTimerId !== null) clearTimeout(this.copyInstallTimerId);
+      this.copyInstallTimerId = setTimeout(() => {
+        this.copiedInstall.set(false);
+        this.copyInstallTimerId = null;
+      }, COPY_FEEDBACK_MS);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
+
+  private resolveInitialTheme(): boolean {
+    if (!this.isBrowser) {
+      return true;
+    }
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'dark' || saved === 'light') {
+        return saved === 'dark';
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
   }
 
   private applyThemeClass(dark: boolean): void {

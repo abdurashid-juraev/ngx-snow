@@ -25,7 +25,6 @@ import {
   SnowfallShape,
 } from '../../models/snowfall.models';
 import { SnowfallService } from '../../services/snowfall.service';
-import { SNOWFALL_CONFIG } from '../../tokens/snowfall.token';
 import { clamp } from '../../utils/snowfall.utils';
 
 /**
@@ -48,6 +47,8 @@ import { clamp } from '../../utils/snowfall.utils';
         class="ngx-snowfall-canvas"
         [class.ngx-snowfall-contained]="containedSignal()"
         [class.ngx-snowfall-topbar]="!containedSignal() && effectiveArea() === 'topbar'"
+        [style.--snow-z-index]="effectiveZIndex() ?? null"
+        [style.--snow-topbar-height]="effectiveTopbarHeightCss()"
         aria-hidden="true"
       ></canvas>
     }
@@ -80,7 +81,7 @@ import { clamp } from '../../utils/snowfall.utils';
         user-select: none;
         -webkit-user-select: none;
         isolation: isolate;
-        z-index: 50;
+        z-index: var(--snow-z-index, 50);
         contain: strict;
         transform: translateZ(0);
       }
@@ -94,7 +95,7 @@ import { clamp } from '../../utils/snowfall.utils';
       }
 
       .ngx-snowfall-topbar {
-        height: 150px;
+        height: var(--snow-topbar-height, 150px);
         mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.85) 55%, transparent 100%);
         -webkit-mask-image: linear-gradient(
           to bottom,
@@ -108,7 +109,6 @@ import { clamp } from '../../utils/snowfall.utils';
 })
 export class SnowfallComponent {
   protected readonly service = inject(SnowfallService);
-  private readonly config = inject(SNOWFALL_CONFIG);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
@@ -126,6 +126,8 @@ export class SnowfallComponent {
   private readonly cursorRepelInput = signal<boolean | undefined>(undefined);
   private readonly twinkleInput = signal<boolean | undefined>(undefined);
   private readonly accumulationInput = signal<boolean | undefined>(undefined);
+  private readonly zIndexInput = signal<number | undefined>(undefined);
+  private readonly topbarHeightInput = signal<number | string | undefined>(undefined);
   private readonly canvasSignal = signal<ElementRef<HTMLCanvasElement> | undefined>(undefined);
 
   /** Renders inside the nearest positioned parent (`position: relative; overflow: hidden`) instead of fixed viewport. */
@@ -236,6 +238,24 @@ export class SnowfallComponent {
     return this.accumulationInput();
   }
 
+  /** Optional override for fixed canvas `z-index`. Falls back to `SnowfallConfig.zIndex` (default `50`). */
+  @Input()
+  set zIndex(value: number | undefined) {
+    this.zIndexInput.set(value);
+  }
+  get zIndex(): number | undefined {
+    return this.zIndexInput();
+  }
+
+  /** Optional override for `'topbar'` area height (number in px or CSS length). Falls back to `SnowfallConfig.topbarHeight` (default `150px`). */
+  @Input()
+  set topbarHeight(value: number | string | undefined) {
+    this.topbarHeightInput.set(value);
+  }
+  get topbarHeight(): number | string | undefined {
+    return this.topbarHeightInput();
+  }
+
   @ViewChild('snowCanvas')
   protected set snowCanvasRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
     this.canvasSignal.set(ref);
@@ -258,38 +278,54 @@ export class SnowfallComponent {
   private readonly effectiveWind = computed(() =>
     this.service.prefersReducedMotion()
       ? false
-      : (this.interactiveWindInput() ?? this.config.interactiveWind)
+      : (this.interactiveWindInput() ?? this.service.config().interactiveWind)
   );
   private readonly effectiveWindGusts = computed(() =>
     this.service.prefersReducedMotion()
       ? false
-      : (this.windGustsInput() ?? this.config.windGusts)
+      : (this.windGustsInput() ?? this.service.config().windGusts)
   );
   private readonly effectiveCursorRepel = computed(() =>
     this.service.prefersReducedMotion()
       ? false
-      : (this.cursorRepelInput() ?? this.config.cursorRepel)
+      : (this.cursorRepelInput() ?? this.service.config().cursorRepel)
   );
-  private readonly effectiveTwinkle = computed(() => this.twinkleInput() ?? this.config.twinkle);
+  private readonly effectiveTwinkle = computed(
+    () => this.twinkleInput() ?? this.service.config().twinkle
+  );
   private readonly effectiveAccumulation = computed(
-    () => this.accumulationInput() ?? this.config.accumulation
+    () => this.accumulationInput() ?? this.service.config().accumulation
   );
+  protected readonly effectiveZIndex = computed(
+    () => this.zIndexInput() ?? this.service.config().zIndex
+  );
+  private readonly effectiveTopbarHeight = computed(
+    () => this.topbarHeightInput() ?? this.service.config().topbarHeight
+  );
+  protected readonly effectiveTopbarHeightCss = computed(() => {
+    const v = this.effectiveTopbarHeight();
+    return typeof v === 'number' ? `${v}px` : (v ?? null);
+  });
 
-  private readonly engineOptions = computed<SnowfallEngineOptions>(() => ({
-    area: this.effectiveArea(),
-    shape: this.effectiveShape(),
-    color: this.effectiveColor(),
-    intensity: this.effectiveIntensity(),
-    speed: this.effectiveSpeed(),
-    contained: this.containedSignal(),
-    interactiveWind: this.effectiveWind(),
-    windGusts: this.effectiveWindGusts(),
-    cursorRepel: this.effectiveCursorRepel(),
-    twinkle: this.effectiveTwinkle(),
-    accumulation: this.effectiveAccumulation(),
-    darkModeSelector: this.config.darkModeSelector,
-    themeTransitionAttr: this.config.themeTransitionAttr,
-  }));
+  private readonly engineOptions = computed<SnowfallEngineOptions>(() => {
+    const cfg = this.service.config();
+    return {
+      area: this.effectiveArea(),
+      shape: this.effectiveShape(),
+      color: this.effectiveColor(),
+      intensity: this.effectiveIntensity(),
+      speed: this.effectiveSpeed(),
+      contained: this.containedSignal(),
+      interactiveWind: this.effectiveWind(),
+      windGusts: this.effectiveWindGusts(),
+      cursorRepel: this.effectiveCursorRepel(),
+      twinkle: this.effectiveTwinkle(),
+      accumulation: this.effectiveAccumulation(),
+      darkModeSelector: cfg.darkModeSelector,
+      themeTransitionAttr: cfg.themeTransitionAttr,
+      topbarHeight: this.effectiveTopbarHeight(),
+    };
+  });
 
   private engine: SnowfallEngine | null = null;
   private activeCanvas: HTMLCanvasElement | null = null;

@@ -5,12 +5,15 @@ import {
   MAX_SPEED,
   MIN_INTENSITY,
   MIN_SPEED,
+  ResolvedSnowfallConfig,
   SnowfallArea,
   SnowfallColor,
+  SnowfallConfig,
+  SnowfallConfigUpdateOptions,
   SnowfallSettingsState,
   SnowfallShape,
 } from '../models/snowfall.models';
-import { SNOWFALL_CONFIG } from '../tokens/snowfall.token';
+import { SNOWFALL_CONFIG, resolveSnowfallConfig } from '../tokens/snowfall.token';
 import { isValidSnowfallColor } from '../utils/snowfall-color.utils';
 import { clamp, isValidArea, isValidShape, parseMonthDay } from '../utils/snowfall.utils';
 
@@ -20,21 +23,27 @@ import { clamp, isValidArea, isValidShape, parseMonthDay } from '../utils/snowfa
  */
 @Injectable({ providedIn: 'root' })
 export class SnowfallService {
-  private readonly config = inject(SNOWFALL_CONFIG);
+  private readonly _config = signal<ResolvedSnowfallConfig>(inject(SNOWFALL_CONFIG));
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
+  private readonly userModified = new Set<keyof SnowfallSettingsState>();
+
+  /** Reactive resolved snowfall configuration for this injector scope. */
+  readonly config = this._config.asReadonly();
 
   private readonly _isWinterSeason = signal<boolean>(this.computeIsWinterSeason());
   private readonly _prefersReducedMotion = signal<boolean>(this.detectReducedMotion());
   private readonly _isEnabled = signal<boolean>(false);
   private readonly _intensity = signal<number>(
-    clamp(this.config.defaultIntensity, MIN_INTENSITY, MAX_INTENSITY)
+    clamp(this._config().defaultIntensity, MIN_INTENSITY, MAX_INTENSITY)
   );
-  private readonly _speed = signal<number>(clamp(this.config.defaultSpeed, MIN_SPEED, MAX_SPEED));
-  private readonly _shape = signal<SnowfallShape>(this.config.defaultShape);
-  private readonly _area = signal<SnowfallArea>(this.config.defaultArea);
-  private readonly _color = signal<SnowfallColor | undefined>(this.config.defaultColor);
+  private readonly _speed = signal<number>(
+    clamp(this._config().defaultSpeed, MIN_SPEED, MAX_SPEED)
+  );
+  private readonly _shape = signal<SnowfallShape>(this._config().defaultShape);
+  private readonly _area = signal<SnowfallArea>(this._config().defaultArea);
+  private readonly _color = signal<SnowfallColor | undefined>(this._config().defaultColor);
 
   /** Whether snowfall is currently enabled. */
   readonly isEnabled = this._isEnabled.asReadonly();
@@ -54,10 +63,11 @@ export class SnowfallService {
   readonly prefersReducedMotion = this._prefersReducedMotion.asReadonly();
   /** Whether `<ngx-snowfall-settings />` should be visible in the current mode & season. */
   readonly isSettingsVisible = computed(() => {
-    if (this.config.mode !== 'seasonal') {
+    const cfg = this._config();
+    if (cfg.mode !== 'seasonal') {
       return true;
     }
-    return this._isWinterSeason() || !this.config.hideSettingsOutOfSeason;
+    return this._isWinterSeason() || !cfg.hideSettingsOutOfSeason;
   });
 
   constructor() {
@@ -72,90 +82,156 @@ export class SnowfallService {
 
   /** Enables or disables snowfall and persists the choice. */
   setEnabled(enabled: boolean): void {
+    this.userModified.add('enabled');
     this._isEnabled.set(enabled);
     this.persistState();
   }
 
   /** Sets particle density percentage (clamped to 25–200) and persists the choice. */
   setIntensity(value: number): void {
-    if (!this.config.controls.intensity) {
+    if (!this._config().controls.intensity) {
       return;
     }
+    this.userModified.add('intensity');
     this._intensity.set(clamp(value, MIN_INTENSITY, MAX_INTENSITY));
     this.persistState();
   }
 
   /** Sets fall speed percentage (clamped to 50–200) and persists the choice. */
   setSpeed(value: number): void {
-    if (!this.config.controls.speed) {
+    if (!this._config().controls.speed) {
       return;
     }
+    this.userModified.add('speed');
     this._speed.set(clamp(value, MIN_SPEED, MAX_SPEED));
     this.persistState();
   }
 
   /** Sets snowflake shape and persists the choice. */
   setShape(shape: SnowfallShape): void {
-    if (!this.config.controls.shape) {
+    if (!this._config().controls.shape) {
       return;
     }
+    this.userModified.add('shape');
     this._shape.set(shape);
     this.persistState();
   }
 
   /** Sets rendering area (`full` or `topbar`) and persists the choice. */
   setArea(area: SnowfallArea): void {
-    if (!this.config.controls.area) {
+    if (!this._config().controls.area) {
       return;
     }
+    this.userModified.add('area');
     this._area.set(area);
     this.persistState();
   }
 
   /** Sets custom snowflake color/palette (or `undefined` for Auto) and persists the choice. */
   setColor(color: SnowfallColor | undefined): void {
-    if (!this.config.controls.color) {
+    if (!this._config().controls.color) {
       return;
     }
     if (color !== undefined && !isValidSnowfallColor(color)) {
       return;
     }
+    this.userModified.add('color');
     this._color.set(color);
     this.persistState();
   }
 
+  /**
+   * Updates configuration at runtime (e.g. after loading tenant/API settings or switching language).
+   * Preserves user-modified and persisted preferences unless `resetUserState` is `true`,
+   * a control is locked (`false`), or `storageKey` / `persist` changes.
+   */
+  updateConfig(patch: SnowfallConfig, options?: SnowfallConfigUpdateOptions): void {
+    const prev = this._config();
+    const next = resolveSnowfallConfig(patch, prev);
+    this._config.set(next);
+    this._isWinterSeason.set(this.computeIsWinterSeason());
+
+    if (options?.resetUserState) {
+      this.userModified.clear();
+      this._isEnabled.set(this.computeDefaultEnabled());
+      this._intensity.set(clamp(next.defaultIntensity, MIN_INTENSITY, MAX_INTENSITY));
+      this._speed.set(clamp(next.defaultSpeed, MIN_SPEED, MAX_SPEED));
+      this._shape.set(next.defaultShape);
+      this._area.set(next.defaultArea);
+      this._color.set(next.defaultColor);
+      return;
+    }
+
+    if (prev.storageKey !== next.storageKey || (!prev.persist && next.persist)) {
+      this.userModified.clear();
+      this._intensity.set(clamp(next.defaultIntensity, MIN_INTENSITY, MAX_INTENSITY));
+      this._speed.set(clamp(next.defaultSpeed, MIN_SPEED, MAX_SPEED));
+      this._shape.set(next.defaultShape);
+      this._area.set(next.defaultArea);
+      this._color.set(next.defaultColor);
+      this.hydrateState();
+      return;
+    }
+
+    if (!next.controls.intensity || !this.userModified.has('intensity')) {
+      this._intensity.set(clamp(next.defaultIntensity, MIN_INTENSITY, MAX_INTENSITY));
+    }
+    if (!next.controls.speed || !this.userModified.has('speed')) {
+      this._speed.set(clamp(next.defaultSpeed, MIN_SPEED, MAX_SPEED));
+    }
+    if (!next.controls.shape || !this.userModified.has('shape')) {
+      this._shape.set(next.defaultShape);
+    }
+    if (!next.controls.area || !this.userModified.has('area')) {
+      this._area.set(next.defaultArea);
+    }
+    if (!next.controls.color || !this.userModified.has('color')) {
+      this._color.set(next.defaultColor);
+    }
+
+    if (next.mode === 'seasonal' && !this._isWinterSeason()) {
+      this._isEnabled.set(false);
+    } else if (!this.userModified.has('enabled')) {
+      this._isEnabled.set(this.computeDefaultEnabled());
+    }
+  }
+
   /** Clears saved preferences and restores configured defaults. */
   reset(): void {
+    const cfg = this._config();
+    this.userModified.clear();
     this.clearPersistedState();
     this._isEnabled.set(this.computeDefaultEnabled());
-    this._intensity.set(clamp(this.config.defaultIntensity, MIN_INTENSITY, MAX_INTENSITY));
-    this._speed.set(clamp(this.config.defaultSpeed, MIN_SPEED, MAX_SPEED));
-    this._shape.set(this.config.defaultShape);
-    this._area.set(this.config.defaultArea);
-    this._color.set(this.config.defaultColor);
+    this._intensity.set(clamp(cfg.defaultIntensity, MIN_INTENSITY, MAX_INTENSITY));
+    this._speed.set(clamp(cfg.defaultSpeed, MIN_SPEED, MAX_SPEED));
+    this._shape.set(cfg.defaultShape);
+    this._area.set(cfg.defaultArea);
+    this._color.set(cfg.defaultColor);
   }
 
   private computeDefaultEnabled(): boolean {
-    if (this.config.mode === 'manual') {
+    const cfg = this._config();
+    if (cfg.mode === 'manual') {
       return false;
     }
     if (this._prefersReducedMotion()) {
       return false;
     }
-    if (this.config.mode === 'always') {
+    if (cfg.mode === 'always') {
       return true;
     }
     return this._isWinterSeason();
   }
 
   private computeIsWinterSeason(): boolean {
-    if (this.config.mode === 'always' || this.config.alwaysActive) {
+    const cfg = this._config();
+    if (cfg.mode === 'always' || cfg.alwaysActive) {
       return true;
     }
     const now = new Date();
-    if (this.config.seasonRange) {
-      const start = parseMonthDay(this.config.seasonRange.start);
-      const end = parseMonthDay(this.config.seasonRange.end);
+    if (cfg.seasonRange) {
+      const start = parseMonthDay(cfg.seasonRange.start);
+      const end = parseMonthDay(cfg.seasonRange.end);
       if (start !== null && end !== null) {
         const current = (now.getMonth() + 1) * 100 + now.getDate();
         return start <= end
@@ -164,7 +240,7 @@ export class SnowfallService {
       }
     }
     const currentMonth = now.getMonth() + 1;
-    return this.config.winterMonths.includes(currentMonth);
+    return cfg.winterMonths.includes(currentMonth);
   }
 
   private detectReducedMotion(): boolean {
@@ -194,42 +270,50 @@ export class SnowfallService {
   }
 
   private hydrateState(): void {
+    const cfg = this._config();
     const saved = this.readPersistedState();
-    const isSeasonalOutOfSeason = this.config.mode === 'seasonal' && !this._isWinterSeason();
+    const isSeasonalOutOfSeason = cfg.mode === 'seasonal' && !this._isWinterSeason();
 
     if (saved) {
       if (isSeasonalOutOfSeason) {
         this._isEnabled.set(false);
       } else if (typeof saved.enabled === 'boolean') {
         this._isEnabled.set(saved.enabled);
+        this.userModified.add('enabled');
       } else {
         this._isEnabled.set(this.computeDefaultEnabled());
       }
       if (
-        this.config.controls.intensity &&
+        cfg.controls.intensity &&
         typeof saved.intensity === 'number' &&
         !Number.isNaN(saved.intensity)
       ) {
         this._intensity.set(clamp(saved.intensity, MIN_INTENSITY, MAX_INTENSITY));
+        this.userModified.add('intensity');
       }
       if (
-        this.config.controls.speed &&
+        cfg.controls.speed &&
         typeof saved.speed === 'number' &&
         !Number.isNaN(saved.speed)
       ) {
         this._speed.set(clamp(saved.speed, MIN_SPEED, MAX_SPEED));
+        this.userModified.add('speed');
       }
-      if (this.config.controls.shape && isValidShape(saved.shape)) {
+      if (cfg.controls.shape && isValidShape(saved.shape)) {
         this._shape.set(saved.shape);
+        this.userModified.add('shape');
       }
-      if (this.config.controls.area && isValidArea(saved.area)) {
+      if (cfg.controls.area && isValidArea(saved.area)) {
         this._area.set(saved.area);
+        this.userModified.add('area');
       }
-      if (this.config.controls.color) {
+      if (cfg.controls.color) {
         if (saved.color === null) {
           this._color.set(undefined);
+          this.userModified.add('color');
         } else if (isValidSnowfallColor(saved.color)) {
           this._color.set(saved.color);
+          this.userModified.add('color');
         }
       }
       return;
@@ -239,11 +323,12 @@ export class SnowfallService {
   }
 
   private readPersistedState(): Partial<SnowfallSettingsState> | null {
-    if (!this.isBrowser || !this.config.persist) {
+    const cfg = this._config();
+    if (!this.isBrowser || !cfg.persist) {
       return null;
     }
     try {
-      const raw = window.localStorage.getItem(this.config.storageKey);
+      const raw = window.localStorage.getItem(cfg.storageKey);
       if (!raw) {
         return null;
       }
@@ -257,7 +342,8 @@ export class SnowfallService {
   }
 
   private persistState(): void {
-    if (!this.isBrowser || !this.config.persist) {
+    const cfg = this._config();
+    if (!this.isBrowser || !cfg.persist) {
       return;
     }
     try {
@@ -269,18 +355,19 @@ export class SnowfallService {
         area: this._area(),
         color: this._color() ?? null,
       };
-      window.localStorage.setItem(this.config.storageKey, JSON.stringify(payload));
+      window.localStorage.setItem(cfg.storageKey, JSON.stringify(payload));
     } catch {
       // Ignore storage quota or privacy mode errors.
     }
   }
 
   private clearPersistedState(): void {
-    if (!this.isBrowser || !this.config.persist) {
+    const cfg = this._config();
+    if (!this.isBrowser || !cfg.persist) {
       return;
     }
     try {
-      window.localStorage.removeItem(this.config.storageKey);
+      window.localStorage.removeItem(cfg.storageKey);
     } catch {
       // Ignore storage access errors.
     }

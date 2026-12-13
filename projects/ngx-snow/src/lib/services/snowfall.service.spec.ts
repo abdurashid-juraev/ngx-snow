@@ -320,4 +320,70 @@ describe('SnowfallService', () => {
     locked.setColor('#000000');
     expect(locked.color()).toBe('#bae6fd');
   });
+
+  it('should update config at runtime while preserving user modifications and locking disabled controls', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSnowfall({
+          mode: 'manual',
+          storageKey: 'test-runtime-key',
+          defaultIntensity: 100,
+          defaultSpeed: 100,
+        }),
+      ],
+    });
+
+    const service = TestBed.inject(SnowfallService);
+    expect(service.isEnabled()).toBe(false);
+    expect(service.intensity()).toBe(100);
+
+    // User modifies intensity, leaves speed untouched
+    service.setIntensity(175);
+
+    // Runtime API config arrives: changes defaultIntensity, defaultSpeed, mode, and locks shape
+    service.updateConfig({
+      mode: 'always',
+      defaultIntensity: 60,
+      defaultSpeed: 75,
+      defaultShape: 'crystal',
+      controls: { shape: false },
+      labels: { title: 'Tenant Snow' },
+    });
+
+    // User-modified intensity is preserved; untouched speed & locked shape take new defaults
+    expect(service.intensity()).toBe(175);
+    expect(service.speed()).toBe(75);
+    expect(service.shape()).toBe('crystal');
+    expect(service.isEnabled()).toBe(true);
+    expect(service.config().labels.title).toBe('Tenant Snow');
+
+    // Explicit resetUserState overrides user modifications too
+    service.updateConfig({ defaultIntensity: 90 }, { resetUserState: true });
+    expect(service.intensity()).toBe(90);
+  });
+
+  it('should re-hydrate from new storageKey when updateConfig changes storageKey', () => {
+    localStorage.setItem(
+      'tenant-b-key',
+      JSON.stringify({ enabled: true, intensity: 145, speed: 90, shape: 'soft', area: 'topbar' })
+    );
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideSnowfall({
+          mode: 'manual',
+          storageKey: 'tenant-a-key',
+        }),
+      ],
+    });
+
+    const service = TestBed.inject(SnowfallService);
+    expect(service.intensity()).toBe(100);
+
+    service.updateConfig({ storageKey: 'tenant-b-key' });
+    expect(service.isEnabled()).toBe(true);
+    expect(service.intensity()).toBe(145);
+    expect(service.shape()).toBe('soft');
+    expect(service.area()).toBe('topbar');
+  });
 });

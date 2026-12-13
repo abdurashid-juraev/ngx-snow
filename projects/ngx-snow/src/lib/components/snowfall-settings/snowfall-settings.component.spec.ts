@@ -158,4 +158,47 @@ describe('SnowfallSettingsComponent', () => {
     expect(outOfSeasonFixture.nativeElement.querySelector('.ngx-snow-panel')).toBeNull();
     outOfSeasonFixture.destroy();
   });
+
+  it('should use global config labels, allow [labels] input override, and react to updateConfig', async () => {
+    TestBed.resetTestingModule();
+
+    await TestBed.configureTestingModule({
+      imports: [SnowfallSettingsComponent],
+      providers: [
+        provideSnowfall({
+          alwaysActive: true,
+          labels: { title: 'Global Winter', areaLabel: 'Zone' },
+        }),
+      ],
+    }).compileComponents();
+
+    const customFixture = TestBed.createComponent(SnowfallSettingsComponent);
+    const customService = TestBed.inject(SnowfallService);
+    customFixture.detectChanges();
+
+    expect(
+      (customFixture.nativeElement.querySelector('.ngx-snow-title') as HTMLElement).textContent?.trim()
+    ).toBe('Global Winter');
+    expect(customFixture.nativeElement.textContent).toContain('Zone');
+
+    // Runtime updateConfig updates global labels & controls reactively
+    customService.updateConfig({
+      labels: { title: 'Updated Winter' },
+      controls: { speed: false },
+    });
+    customFixture.detectChanges();
+    expect(
+      (customFixture.nativeElement.querySelector('.ngx-snow-title') as HTMLElement).textContent?.trim()
+    ).toBe('Updated Winter');
+    expect(customFixture.nativeElement.textContent).not.toContain('Speed');
+
+    // Component [labels] input overrides global config labels
+    customFixture.componentRef.setInput('labels', { title: 'Local Override' });
+    customFixture.detectChanges();
+    expect(
+      (customFixture.nativeElement.querySelector('.ngx-snow-title') as HTMLElement).textContent?.trim()
+    ).toBe('Local Override');
+
+    customFixture.destroy();
+  });
 });

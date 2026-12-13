@@ -86,15 +86,36 @@ export interface SnowfallConfig {
   controls?: Partial<SnowfallControls>;
   /** When `false`, disables reading from and writing to `localStorage`. Default: `true`. */
   persist?: boolean;
+  /** Global i18n labels for `<ngx-snowfall-settings />`; component `[labels]` input overrides individual keys. */
+  labels?: Partial<SnowfallLabels>;
+  /** Optional CSS `z-index` for the fixed snowfall canvas overlay (default `50`, also overridable via `--snow-z-index`). */
+  zIndex?: number;
+  /** Optional height for `'topbar'` area (number in px or CSS length string, default `150px`, also overridable via `--snow-topbar-height`). */
+  topbarHeight?: number | string;
+}
+
+/** Static config object or factory function (supporting `inject()`) passed to `provideSnowfall()` / `provideScopedSnowfall()`. */
+export type SnowfallConfigInput = SnowfallConfig | (() => SnowfallConfig);
+
+/** Options for `SnowfallService.updateConfig()`. */
+export interface SnowfallConfigUpdateOptions {
+  /** When `true`, resets active user preferences to the newly resolved config defaults. */
+  resetUserState?: boolean;
 }
 
 /** Fully resolved snowfall configuration with all defaults applied. */
 export type ResolvedSnowfallConfig = Required<
-  Omit<SnowfallConfig, 'controls' | 'seasonRange' | 'defaultColor'>
+  Omit<
+    SnowfallConfig,
+    'controls' | 'seasonRange' | 'defaultColor' | 'labels' | 'zIndex' | 'topbarHeight'
+  >
 > & {
   controls: SnowfallControls;
   seasonRange: SnowfallSeasonRange | undefined;
   defaultColor: SnowfallColor | undefined;
+  labels: SnowfallLabels;
+  zIndex: number | undefined;
+  topbarHeight: number | string | undefined;
 };
 
 /** Persisted user preference state for snowfall. */
@@ -169,6 +190,22 @@ export const DEFAULT_SNOWFALL_COLOR_PRESETS: readonly SnowfallColorPreset[] = [
   },
 ];
 
+export const DEFAULT_SNOWFALL_LABELS: SnowfallLabels = {
+  title: 'Winter Snowfall',
+  toggleAriaLabel: 'Toggle snowfall effect',
+  areaLabel: 'Area',
+  areaFull: 'Full Screen',
+  areaTopbar: 'Top Bar',
+  shapeLabel: 'Shape',
+  shapeCrystal: 'Crystal',
+  shapeMixed: 'Mixed',
+  shapeSoft: 'Soft',
+  colorLabel: 'Color',
+  colorAutoLabel: 'Auto',
+  intensityLabel: 'Density',
+  speedLabel: 'Speed',
+};
+
 export const DEFAULT_SNOWFALL_CONFIG: ResolvedSnowfallConfig = {
   mode: 'seasonal',
   winterMonths: [12, 1, 2],
@@ -191,20 +228,7 @@ export const DEFAULT_SNOWFALL_CONFIG: ResolvedSnowfallConfig = {
   accumulation: false,
   controls: DEFAULT_SNOWFALL_CONTROLS,
   persist: true,
-};
-
-export const DEFAULT_SNOWFALL_LABELS: SnowfallLabels = {
-  title: 'Winter Snowfall',
-  toggleAriaLabel: 'Toggle snowfall effect',
-  areaLabel: 'Area',
-  areaFull: 'Full Screen',
-  areaTopbar: 'Top Bar',
-  shapeLabel: 'Shape',
-  shapeCrystal: 'Crystal',
-  shapeMixed: 'Mixed',
-  shapeSoft: 'Soft',
-  colorLabel: 'Color',
-  colorAutoLabel: 'Auto',
-  intensityLabel: 'Density',
-  speedLabel: 'Speed',
+  labels: DEFAULT_SNOWFALL_LABELS,
+  zIndex: undefined,
+  topbarHeight: undefined,
 };

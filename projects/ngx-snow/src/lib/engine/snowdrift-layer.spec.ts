@@ -66,8 +66,8 @@ describe('SnowdriftLayer', () => {
 
     layer.render(ctx, 800, 600, 1, true, ['#fde68a']);
     expect(ctx.createLinearGradient).toHaveBeenCalledTimes(1);
-    expect(ctx.createLinearGradient).toHaveBeenLastCalledWith(0, 600 - 32, 0, 600);
-    expect(grad.addColorStop).toHaveBeenCalledWith(0, 'rgba(253, 230, 138, 0.82)');
+    expect(ctx.createLinearGradient).toHaveBeenLastCalledWith(0, 600 - 48, 0, 600);
+    expect(grad.addColorStop).toHaveBeenCalledWith(0, 'rgba(253, 230, 138, 0.9)');
 
     // Same color should reuse cached gradient
     layer.render(ctx, 800, 600, 1, true, ['#fde68a']);
@@ -76,6 +76,6 @@ describe('SnowdriftLayer', () => {
     // Multi-color palette creates a horizontal/diagonal gradient across width
     layer.render(ctx, 800, 600, 1, true, ['#38bdf8', '#a78bfa', '#34d399']);
     expect(ctx.createLinearGradient).toHaveBeenCalledTimes(2);
-    expect(ctx.createLinearGradient).toHaveBeenLastCalledWith(0, 600 - 32, 800, 600);
+    expect(ctx.createLinearGradient).toHaveBeenLastCalledWith(0, 600 - 48, 800, 600);
   });
 });

@@ -11,7 +11,6 @@ import {
   SnowfallShape,
 } from '../../models/snowfall.models';
 import { SnowfallService } from '../../services/snowfall.service';
-import { SNOWFALL_CONFIG } from '../../tokens/snowfall.token';
 import { areSnowfallColorsEqual, getColorSwatchBackground } from '../../utils/snowfall-color.utils';
 
 /**
@@ -449,7 +448,6 @@ import { areSnowfallColorsEqual, getColorSwatchBackground } from '../../utils/sn
 })
 export class SnowfallSettingsComponent {
   protected readonly service = inject(SnowfallService);
-  private readonly config = inject(SNOWFALL_CONFIG);
 
   private readonly labelsInput = signal<Partial<SnowfallLabels>>({});
   private readonly showAreaInput = signal<boolean | undefined>(undefined);
@@ -523,21 +521,24 @@ export class SnowfallSettingsComponent {
   }
 
   protected readonly resolvedColorPresets = computed(
-    () => this.colorPresetsInput() ?? this.config.colorPresets
+    () => this.colorPresetsInput() ?? this.service.config().colorPresets
   );
-  protected readonly visibleArea = computed(() => this.showAreaInput() ?? this.config.controls.area);
+  protected readonly visibleArea = computed(
+    () => this.showAreaInput() ?? this.service.config().controls.area
+  );
   protected readonly visibleShape = computed(
-    () => this.showShapeInput() ?? this.config.controls.shape
+    () => this.showShapeInput() ?? this.service.config().controls.shape
   );
   protected readonly visibleColor = computed(
     () =>
-      (this.showColorInput() ?? this.config.controls.color) && this.resolvedColorPresets().length > 0
+      (this.showColorInput() ?? this.service.config().controls.color) &&
+      this.resolvedColorPresets().length > 0
   );
   protected readonly visibleIntensity = computed(
-    () => this.showIntensityInput() ?? this.config.controls.intensity
+    () => this.showIntensityInput() ?? this.service.config().controls.intensity
   );
   protected readonly visibleSpeed = computed(
-    () => this.showSpeedInput() ?? this.config.controls.speed
+    () => this.showSpeedInput() ?? this.service.config().controls.speed
   );
   protected readonly hasVisibleControls = computed(
     () =>
@@ -550,6 +551,7 @@ export class SnowfallSettingsComponent {
 
   protected readonly resolvedLabels = computed<SnowfallLabels>(() => ({
     ...DEFAULT_SNOWFALL_LABELS,
+    ...this.service.config().labels,
     ...this.labelsInput(),
   }));
 

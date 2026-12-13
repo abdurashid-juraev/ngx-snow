@@ -1,21 +1,56 @@
 :root {
   color-scheme: light;
   --demo-bg: #f1f5f9;
-  --demo-surface: #ffffff;
+  --demo-bg-grad: radial-gradient(circle at 18% 0%, #dbeafe 0%, #f1f5f9 62%);
+  --demo-surface: rgba(255, 255, 255, 0.72);
+  --demo-surface-strong: rgba(255, 255, 255, 0.88);
   --demo-text: #0f172a;
-  --demo-muted: #475569;
-  --demo-border: #cbd5e1;
+  --demo-muted: #3b475a;
+  --demo-border: rgba(15, 23, 42, 0.2);
   --demo-accent: #2563eb;
+  --demo-code-bg: rgba(15, 23, 42, 0.045);
+
+  --tok-comment: #526071;
+  --tok-keyword: #7c3aed;
+  --tok-string: #059669;
+  --tok-number: #d97706;
+  --tok-tag: #2563eb;
+  --tok-attr: #0284c7;
+  --tok-prop: #0f172a;
+
+  /* Typography scale */
+  --fs-xs: 13px;
+  --fs-sm: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-code: 13.5px;
+
+  /* Control sizes */
+  --ctl-h: 36px;
+  --ctl-h-lg: 40px;
+  --icon: 18px;
 }
 
 :root.dark {
   color-scheme: dark;
   --demo-bg: #020617;
-  --demo-surface: #0f172a;
+  --demo-bg-grad: radial-gradient(circle at 18% 0%, #0f1d3a 0%, #020617 65%);
+  --demo-surface: rgba(15, 23, 42, 0.58);
+  --demo-surface-strong: rgba(15, 23, 42, 0.82);
   --demo-text: #f8fafc;
-  --demo-muted: #94a3b8;
-  --demo-border: #1e293b;
+  --demo-muted: #b4c0d2;
+  --demo-border: rgba(148, 163, 184, 0.3);
   --demo-accent: #60a5fa;
+  --demo-code-bg: rgba(2, 6, 23, 0.55);
+
+  --tok-comment: #94a3b8;
+  --tok-keyword: #c084fc;
+  --tok-string: #34d399;
+  --tok-number: #fbbf24;
+  --tok-tag: #60a5fa;
+  --tok-attr: #38bdf8;
+  --tok-prop: #e2e8f0;
 }
 
 * {
@@ -32,9 +67,55 @@ body {
     'Segoe UI',
     Roboto,
     sans-serif;
-  background: var(--demo-bg);
+  background: var(--demo-bg-grad);
+  background-color: var(--demo-bg);
   color: var(--demo-text);
+  font-size: var(--fs-md);
+  line-height: 1.5;
   transition:
     background-color 0.25s ease,
     color 0.25s ease;
+}
+
+.demo-icon {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.tok-keyword {
+  color: var(--tok-keyword);
+  font-weight: 600;
+}
+
+.tok-string {
+  color: var(--tok-string);
+}
+
+.tok-number {
+  color: var(--tok-number);
+}
+
+.tok-tag {
+  color: var(--tok-tag);
+  font-weight: 600;
+}
+
+.tok-attr {
+  color: var(--tok-attr);
+}
+
+.tok-prop {
+  color: var(--tok-prop);
 }

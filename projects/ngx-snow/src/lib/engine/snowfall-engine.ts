@@ -20,6 +20,7 @@ export interface SnowfallEngineOptions {
   accumulation: boolean;
   darkModeSelector: string;
   themeTransitionAttr: string;
+  topbarHeight?: number | string;
 }
 
 interface Snowflake {
@@ -76,19 +77,27 @@ const FLAKE_COUNT_PARAMS = {
   minTarget: 8,
 } as const;
 
+const WIND_PARAMS = {
+  interactiveStrength: 2.2,
+  responseExponent: 0.75,
+  lerpRate: 4.5,
+  baseSpeed: 24,
+  layerSpeedStep: 20,
+} as const;
+
 const GUST_PARAMS = {
   timeWrap: Math.PI * 2000,
-  primaryFreq: 0.35,
+  primaryFreq: 0.55,
   primaryWeight: 0.6,
-  secondaryFreq: 0.83,
-  secondaryPhase: 1.4,
+  secondaryFreq: 1.15,
+  secondaryPhase: 0.9,
   secondaryWeight: 0.4,
-  envelopeFreq: 0.14,
-  envelopeOffset: 0.35,
-  amplitude: 2.1,
-  lerpRate: 1.8,
+  envelopeFreq: 0.38,
+  envelopePhase: 0.45,
+  amplitude: 3.4,
+  lerpRate: 2.8,
   decayRate: 2.5,
-  rotationBoost: 0.35,
+  rotationBoost: 0.55,
   minActive: 0.01,
 } as const;
 
@@ -216,16 +225,47 @@ export class SnowfallEngine {
 
   update(patch: Partial<SnowfallEngineOptions>): void {
     const prevContained = this.options.contained;
+    const prevArea = this.options.area;
     const prevColor = this.options.color;
     const prevNeedsPointer = this.needsPointerListener();
     const prevAccumulation = this.isAccumulationActive();
+    const prevWindGusts = this.options.windGusts;
+    const prevDarkModeSelector = this.options.darkModeSelector;
+    const prevThemeTransitionAttr = this.options.themeTransitionAttr;
     this.options = { ...this.options, ...patch };
 
     if (!this.ctx) {
       return;
     }
 
-    if (!areSnowfallColorsEqual(prevColor, this.options.color)) {
+    if (
+      prevDarkModeSelector !== this.options.darkModeSelector ||
+      prevThemeTransitionAttr !== this.options.themeTransitionAttr
+    ) {
+      this.themeObserver?.destroy();
+      this.themeObserver = new SnowfallThemeObserver(
+        this.options.darkModeSelector,
+        this.options.themeTransitionAttr,
+        {
+          onDarkModeChange: (isDark) => {
+            this.isDark = isDark;
+            this.refreshSprites();
+          },
+          onTransitionChange: (isTransitioning) => {
+            this.isThemeTransitioning = isTransitioning;
+            this.syncLoopState();
+          },
+        }
+      );
+      const nextDark = this.themeObserver.dark;
+      this.isThemeTransitioning = this.themeObserver.transitioning;
+      this.themeObserver.start();
+      if (nextDark !== this.isDark) {
+        this.isDark = nextDark;
+        this.refreshSprites();
+      }
+      this.syncLoopState();
+    } else if (!areSnowfallColorsEqual(prevColor, this.options.color)) {
       this.refreshSprites();
     }
 
@@ -235,6 +275,11 @@ export class SnowfallEngine {
       this.setupResizeObserver();
       this.setupIntersectionObserver();
       this.syncLoopState();
+    } else if (prevArea !== this.options.area) {
+      // Area switch changes the canvas CSS height only after the host re-renders,
+      // so (re)attach the canvas ResizeObserver to re-measure once layout settles.
+      this.teardownResizeObserver();
+      this.setupResizeObserver();
     }
 
     const nextNeedsPointer = this.needsPointerListener();
@@ -248,6 +293,9 @@ export class SnowfallEngine {
     if (!this.options.interactiveWind) {
       this.targetWind = 0;
       this.currentWind = 0;
+    }
+    if (!prevWindGusts && this.options.windGusts) {
+      this.gustTime = 0;
     }
     if (!this.options.cursorRepel) {
       this.pointerActive = false;
@@ -317,7 +365,22 @@ export class SnowfallEngine {
       nextHeight = Math.round(rect?.height || target.clientHeight || 200);
     } else {
       nextWidth = window.innerWidth || 1024;
-      nextHeight = this.options.area === 'topbar' ? TOPBAR_HEIGHT : window.innerHeight || 768;
+      if (this.options.area === 'topbar') {
+        if (typeof this.options.topbarHeight === 'number' && this.options.topbarHeight > 0) {
+          nextHeight = Math.round(this.options.topbarHeight);
+        } else {
+          const measured = Math.round(
+            (typeof canvas.getBoundingClientRect === 'function'
+              ? canvas.getBoundingClientRect().height
+              : 0) ||
+              canvas.clientHeight ||
+              0
+          );
+          nextHeight = measured > 0 ? measured : TOPBAR_HEIGHT;
+        }
+      } else {
+        nextHeight = window.innerHeight || 768;
+      }
 
       // Ignore minor vertical-only resizes caused by mobile browser URL bar show/hide
       if (
@@ -541,7 +604,7 @@ export class SnowfallEngine {
 
   private updateWind(dt: number): number {
     if (this.options.interactiveWind) {
-      this.currentWind += (this.targetWind - this.currentWind) * Math.min(1, dt * 3.5);
+      this.currentWind += (this.targetWind - this.currentWind) * Math.min(1, dt * WIND_PARAMS.lerpRate);
     } else {
       this.currentWind = 0;
     }
@@ -557,7 +620,7 @@ export class SnowfallEngine {
           GUST_PARAMS.secondaryWeight;
       const envelope = Math.max(
         0,
-        Math.sin(this.gustTime * GUST_PARAMS.envelopeFreq - GUST_PARAMS.envelopeOffset)
+        Math.sin(this.gustTime * GUST_PARAMS.envelopeFreq + GUST_PARAMS.envelopePhase)
       );
       const targetGust = wave * envelope * GUST_PARAMS.amplitude;
       this.currentGust += (targetGust - this.currentGust) * Math.min(1, dt * GUST_PARAMS.lerpRate);
@@ -606,7 +669,7 @@ export class SnowfallEngine {
     flake.swayPhase += flake.swayFreq * dt;
     flake.rotation += (flake.rotSpeed + this.currentGust * GUST_PARAMS.rotationBoost) * speedFactor * dt;
 
-    const windOffset = totalWind * (18 + flake.layer * 16) * dt;
+    const windOffset = totalWind * (WIND_PARAMS.baseSpeed + flake.layer * WIND_PARAMS.layerSpeedStep) * dt;
     const swayOffset = Math.cos(flake.swayPhase) * flake.swayAmp * dt;
     flake.x += swayOffset + windOffset;
 
@@ -713,7 +776,31 @@ export class SnowfallEngine {
 
     const onWindowResize = (): void => scheduleResize(true);
     window.addEventListener('resize', onWindowResize, { passive: true });
-    this.resizeCleanup = () => window.removeEventListener('resize', onWindowResize);
+    const removeWindowListener = (): void =>
+      window.removeEventListener('resize', onWindowResize);
+
+    // Topbar height comes from CSS (`--snow-topbar-height`, area class, media queries).
+    // Observe the canvas itself so the backing store always matches its CSS box;
+    // otherwise a stale (e.g. full-viewport) height squashes flakes vertically.
+    const canvas = this.ctx?.canvas;
+    if (
+      this.options.area === 'topbar' &&
+      typeof ResizeObserver !== 'undefined' &&
+      canvas instanceof Element
+    ) {
+      const ro = new ResizeObserver(() => {
+        this.updateCanvasDimensions(false);
+        this.syncFlakes();
+      });
+      ro.observe(canvas);
+      this.resizeCleanup = () => {
+        ro.disconnect();
+        removeWindowListener();
+      };
+      return;
+    }
+
+    this.resizeCleanup = removeWindowListener;
   }
 
   private teardownResizeObserver(): void {
@@ -775,7 +862,11 @@ export class SnowfallEngine {
     const onMouseMove = (event: MouseEvent): void => {
       if (this.options.interactiveWind) {
         const w = window.innerWidth || 1;
-        this.targetWind = (event.clientX / w - 0.5) * 2;
+        const nx = Math.max(-1, Math.min(1, (event.clientX / w - 0.5) * 2));
+        this.targetWind =
+          Math.sign(nx) *
+          Math.pow(Math.abs(nx), WIND_PARAMS.responseExponent) *
+          WIND_PARAMS.interactiveStrength;
       }
       if (this.options.cursorRepel) {
         this.pointerClientX = event.clientX;
