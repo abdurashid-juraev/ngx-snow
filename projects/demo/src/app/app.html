@@ -12,7 +12,7 @@
     <div>
       <div class="demo-badges">
         <span class="demo-badge">ngx-snow v1.1.0</span>
-        <span class="demo-tag">Angular 18–22</span>
+        <span class="demo-tag">Angular 17–22</span>
         <span class="demo-tag">Zero UI Deps</span>
         <span class="demo-tag">SSR-Safe &amp; Signals</span>
         <span class="demo-tag">MIT</span>
@@ -174,6 +174,10 @@
           <strong>{{ snowfall.shape() }}</strong>
         </li>
         <li>
+          <span>Color</span>
+          <strong>{{ activeColorSummary() }}</strong>
+        </li>
+        <li>
           <span>Density</span>
           <strong>{{ snowfall.intensity() }}%</strong>
         </li>
@@ -202,6 +206,7 @@
         [contained]="true"
         [enabled]="containerSnow()"
         [shape]="containerShape()"
+        [color]="containerColor()"
         [intensity]="140"
         [speed]="90"
         [windGusts]="windGusts()"
@@ -222,6 +227,9 @@
           </button>
           <button type="button" class="demo-btn demo-container-btn" (click)="toggleContainerShape()">
             ❄️ Shape: {{ containerShape() }}
+          </button>
+          <button type="button" class="demo-btn demo-container-btn" (click)="cycleContainerColor()">
+            🎨 Color: {{ containerColorMode() }}
           </button>
         </div>
       </div>

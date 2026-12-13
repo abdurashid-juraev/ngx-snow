@@ -3,6 +3,22 @@ export interface ThemeObserverCallbacks {
   onTransitionChange: (isTransitioning: boolean) => void;
 }
 
+function extractSelectorAttributes(selector: string): string[] {
+  const attrs = ['class', 'data-theme'];
+  if (!selector) {
+    return attrs;
+  }
+  const regex = /\[\s*([a-zA-Z_][\w-]*)/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(selector)) !== null) {
+    const attr = match[1];
+    if (!attrs.includes(attr)) {
+      attrs.push(attr);
+    }
+  }
+  return attrs;
+}
+
 /**
  * Observes dark/light theme changes (DOM selectors + `prefers-color-scheme`)
  * and View Transition attribute pauses without polluting Angular change detection.
@@ -52,21 +68,22 @@ export class SnowfallThemeObserver {
 
     if (typeof MutationObserver !== 'undefined') {
       this.observer = new MutationObserver(sync);
-      const attrFilter = ['class', 'data-theme'];
-      if (this.themeTransitionAttr && !attrFilter.includes(this.themeTransitionAttr)) {
-        attrFilter.push(this.themeTransitionAttr);
+      const bodyAttrs = extractSelectorAttributes(this.darkModeSelector);
+      const htmlAttrs = [...bodyAttrs];
+      if (this.themeTransitionAttr && !htmlAttrs.includes(this.themeTransitionAttr)) {
+        htmlAttrs.push(this.themeTransitionAttr);
       }
 
       if (document.documentElement) {
         this.observer.observe(document.documentElement, {
           attributes: true,
-          attributeFilter: attrFilter,
+          attributeFilter: htmlAttrs,
         });
       }
       if (document.body) {
         this.observer.observe(document.body, {
           attributes: true,
-          attributeFilter: ['class', 'data-theme'],
+          attributeFilter: bodyAttrs,
         });
       }
     }

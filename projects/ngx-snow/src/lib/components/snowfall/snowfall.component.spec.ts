@@ -1,3 +1,4 @@
+import { PLATFORM_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SnowfallService } from '../../services/snowfall.service';
@@ -201,5 +202,42 @@ describe('SnowfallComponent', () => {
 
     expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeTruthy();
     expect(addSpy).not.toHaveBeenCalledWith('mousemove', expect.any(Function), expect.anything());
+  });
+
+  it('should accept and dynamically update [color] input without throwing', () => {
+    fixture.componentRef.setInput('color', '#fde68a');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('color', {
+      dark: ['#38bdf8', '#a78bfa'],
+      light: ['#0284c7', '#7c3aed'],
+    });
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('color', undefined);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('canvas.ngx-snowfall-canvas')).toBeTruthy();
+  });
+
+  it('should add ngSkipHydration on host and skip rendering canvas on SSR server', async () => {
+    expect(fixture.nativeElement.getAttribute('ngskiphydration')).toBe('true');
+
+    fixture.destroy();
+    TestBed.resetTestingModule();
+
+    await TestBed.configureTestingModule({
+      imports: [SnowfallComponent],
+      providers: [
+        provideSnowfall({ alwaysActive: true }),
+        { provide: PLATFORM_ID, useValue: 'server' },
+      ],
+    }).compileComponents();
+
+    const ssrFixture = TestBed.createComponent(SnowfallComponent);
+    ssrFixture.detectChanges();
+    expect(ssrFixture.nativeElement.getAttribute('ngskiphydration')).toBe('true');
+    expect(ssrFixture.nativeElement.querySelector('canvas')).toBeNull();
+    ssrFixture.destroy();
   });
 });

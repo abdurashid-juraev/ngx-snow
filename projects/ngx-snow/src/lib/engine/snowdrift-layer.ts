@@ -1,3 +1,5 @@
+import { RgbColor, parseCssColor, toRgbaString } from '../utils/snowfall-color.utils';
+
 const DRIFT_BINS = 72;
 const DRIFT_KERNEL = [0.25, 0.6, 1, 0.6, 0.25] as const;
 const DRIFT_KERNEL_HALF = 2;
@@ -26,8 +28,10 @@ export class SnowdriftLayer {
   private hasSnow = false;
 
   private gradient: CanvasGradient | null = null;
+  private gradientWidth = 0;
   private gradientHeight = 0;
   private gradientDark: boolean | null = null;
+  private gradientColorKey: string | null = null;
 
   get active(): boolean {
     return this.hasSnow;
@@ -100,13 +104,14 @@ export class SnowdriftLayer {
     width: number,
     height: number,
     dpr: number,
-    isDark: boolean
+    isDark: boolean,
+    driftColors: readonly string[] | null = null
   ): void {
     if (!this.hasSnow || width <= 0 || height <= 0) {
       return;
     }
 
-    const grad = this.getGradient(ctx, height, isDark);
+    const grad = this.getGradient(ctx, width, height, isDark, driftColors);
     const step = width / (DRIFT_BINS - 1);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -138,26 +143,61 @@ export class SnowdriftLayer {
 
   private getGradient(
     ctx: CanvasRenderingContext2D,
+    width: number,
     height: number,
-    isDark: boolean
+    isDark: boolean,
+    driftColors: readonly string[] | null
   ): CanvasGradient {
+    const colorKey = driftColors && driftColors.length > 0 ? driftColors.join('|') : '';
+    const isMultiColor = (driftColors?.length ?? 0) > 1;
+    const widthChanged = isMultiColor && this.gradientWidth !== width;
+
     if (
       !this.gradient ||
+      widthChanged ||
       this.gradientHeight !== height ||
-      this.gradientDark !== isDark
+      this.gradientDark !== isDark ||
+      this.gradientColorKey !== colorKey
     ) {
       const topY = Math.max(0, height - DRIFT_PARAMS.gradientHeight);
-      const grad = ctx.createLinearGradient(0, topY, 0, height);
-      if (isDark) {
-        grad.addColorStop(0, 'rgba(240, 248, 255, 0.82)');
-        grad.addColorStop(1, 'rgba(205, 228, 250, 0.58)');
-      } else {
-        grad.addColorStop(0, 'rgba(186, 218, 247, 0.62)');
-        grad.addColorStop(1, 'rgba(147, 197, 253, 0.34)');
+      const parsed: RgbColor[] = [];
+      if (driftColors) {
+        for (const color of driftColors) {
+          const rgb = parseCssColor(color);
+          if (rgb) {
+            parsed.push(rgb);
+          }
+        }
       }
+
+      let grad: CanvasGradient;
+      if (parsed.length >= 2) {
+        grad = ctx.createLinearGradient(0, topY, width, height);
+        const alpha = isDark ? 0.78 : 0.56;
+        const lastIdx = parsed.length - 1;
+        for (let i = 0; i < parsed.length; i++) {
+          grad.addColorStop(i / lastIdx, toRgbaString(parsed[i], alpha));
+        }
+      } else if (parsed.length === 1) {
+        grad = ctx.createLinearGradient(0, topY, 0, height);
+        grad.addColorStop(0, toRgbaString(parsed[0], isDark ? 0.82 : 0.62));
+        grad.addColorStop(1, toRgbaString(parsed[0], isDark ? 0.56 : 0.34));
+      } else {
+        grad = ctx.createLinearGradient(0, topY, 0, height);
+        if (isDark) {
+          grad.addColorStop(0, 'rgba(240, 248, 255, 0.82)');
+          grad.addColorStop(1, 'rgba(205, 228, 250, 0.58)');
+        } else {
+          grad.addColorStop(0, 'rgba(186, 218, 247, 0.62)');
+          grad.addColorStop(1, 'rgba(147, 197, 253, 0.34)');
+        }
+      }
+
       this.gradient = grad;
+      this.gradientWidth = width;
       this.gradientHeight = height;
       this.gradientDark = isDark;
+      this.gradientColorKey = colorKey;
     }
     return this.gradient;
   }

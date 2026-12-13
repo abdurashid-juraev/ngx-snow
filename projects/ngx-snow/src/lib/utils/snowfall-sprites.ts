@@ -1,3 +1,5 @@
+import { RgbColor, parseCssColor, toRgbaString } from './snowfall-color.utils';
+
 export interface SnowfallSpriteCache {
   crystal: HTMLCanvasElement;
   soft: HTMLCanvasElement;
@@ -5,6 +7,7 @@ export interface SnowfallSpriteCache {
 
 const SPRITE_SIZE = 64;
 const HALF_SIZE = SPRITE_SIZE / 2;
+const MAX_CUSTOM_SPRITE_CACHE = 48;
 
 function createOffscreenCanvas(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -13,22 +16,31 @@ function createOffscreenCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
-function drawCrystalSprite(isDark: boolean): HTMLCanvasElement {
+function drawCrystalSprite(isDark: boolean, customRgb?: RgbColor): HTMLCanvasElement {
   const canvas = createOffscreenCanvas();
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     return canvas;
   }
 
-  const primaryColor = isDark ? 'rgba(255, 255, 255, 0.96)' : 'rgba(71, 136, 204, 0.88)';
-  const glowColor = isDark ? 'rgba(205, 232, 255, 0.35)' : 'rgba(96, 165, 250, 0.25)';
+  const primaryColor = customRgb
+    ? toRgbaString(customRgb, isDark ? 0.96 : 0.9)
+    : isDark
+      ? 'rgba(255, 255, 255, 0.96)'
+      : 'rgba(71, 136, 204, 0.88)';
+  const glowColor = customRgb
+    ? toRgbaString(customRgb, isDark ? 0.36 : 0.26)
+    : isDark
+      ? 'rgba(205, 232, 255, 0.35)'
+      : 'rgba(96, 165, 250, 0.25)';
+  const haloEdgeColor = customRgb ? toRgbaString(customRgb, 0) : 'rgba(0, 0, 0, 0)';
 
   ctx.translate(HALF_SIZE, HALF_SIZE);
 
   // Subtle ambient halo
   const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 28);
   halo.addColorStop(0, glowColor);
-  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  halo.addColorStop(1, haloEdgeColor);
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(0, 0, 28, 0, Math.PI * 2);
@@ -81,7 +93,7 @@ function drawCrystalSprite(isDark: boolean): HTMLCanvasElement {
   return canvas;
 }
 
-function drawSoftSprite(isDark: boolean): HTMLCanvasElement {
+function drawSoftSprite(isDark: boolean, customRgb?: RgbColor): HTMLCanvasElement {
   const canvas = createOffscreenCanvas();
   const ctx = canvas.getContext('2d');
   if (!ctx) {
@@ -89,7 +101,12 @@ function drawSoftSprite(isDark: boolean): HTMLCanvasElement {
   }
 
   const grad = ctx.createRadialGradient(HALF_SIZE, HALF_SIZE, 1, HALF_SIZE, HALF_SIZE, 28);
-  if (isDark) {
+  if (customRgb) {
+    grad.addColorStop(0, toRgbaString(customRgb, isDark ? 0.96 : 0.88));
+    grad.addColorStop(0.42, toRgbaString(customRgb, isDark ? 0.68 : 0.52));
+    grad.addColorStop(0.78, toRgbaString(customRgb, isDark ? 0.22 : 0.16));
+    grad.addColorStop(1, toRgbaString(customRgb, 0));
+  } else if (isDark) {
     grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
     grad.addColorStop(0.42, 'rgba(235, 246, 255, 0.72)');
     grad.addColorStop(0.78, 'rgba(210, 232, 255, 0.22)');
@@ -110,6 +127,7 @@ function drawSoftSprite(isDark: boolean): HTMLCanvasElement {
 }
 
 const sharedSpriteCache = new Map<'dark' | 'light', SnowfallSpriteCache>();
+const customSpriteCache = new Map<string, SnowfallSpriteCache>();
 
 /**
  * Returns a shared 64x64 offscreen sprite cache for crystal and soft snowflakes
@@ -128,4 +146,47 @@ export function getSnowfallSprites(isDark: boolean): SnowfallSpriteCache {
   };
   sharedSpriteCache.set(key, sprites);
   return sprites;
+}
+
+function getOrCreateCustomSprite(isDark: boolean, rgb: RgbColor): SnowfallSpriteCache {
+  const key = `${isDark ? 'dark' : 'light'}:${rgb.r},${rgb.g},${rgb.b},${rgb.a}`;
+  const cached = customSpriteCache.get(key);
+  if (cached) {
+    customSpriteCache.delete(key);
+    customSpriteCache.set(key, cached);
+    return cached;
+  }
+
+  if (customSpriteCache.size >= MAX_CUSTOM_SPRITE_CACHE) {
+    const oldestKey = customSpriteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      customSpriteCache.delete(oldestKey);
+    }
+  }
+
+  const sprites: SnowfallSpriteCache = {
+    crystal: drawCrystalSprite(isDark, rgb),
+    soft: drawSoftSprite(isDark, rgb),
+  };
+  customSpriteCache.set(key, sprites);
+  return sprites;
+}
+
+/**
+ * Resolves an array of cached 64x64 sprite pairs for the provided color palette.
+ * Falls back to default theme-adaptive sprites when `colors` is `null` or empty.
+ */
+export function getSnowfallSpritePalette(
+  isDark: boolean,
+  colors: readonly string[] | null
+): readonly SnowfallSpriteCache[] {
+  if (!colors || colors.length === 0) {
+    return [getSnowfallSprites(isDark)];
+  }
+
+  const defaultSprites = getSnowfallSprites(isDark);
+  return colors.map((color) => {
+    const rgb = parseCssColor(color);
+    return rgb ? getOrCreateCustomSprite(isDark, rgb) : defaultSprites;
+  });
 }

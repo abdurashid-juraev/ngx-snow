@@ -92,6 +92,7 @@ describe('SnowfallService', () => {
       speed: 200,
       shape: 'crystal',
       area: 'topbar',
+      color: null,
     });
   });
 
@@ -258,5 +259,65 @@ describe('SnowfallService', () => {
     const service = TestBed.inject(SnowfallService);
     expect(service.isWinterSeason()).toBe(true);
     expect(service.isEnabled()).toBe(true);
+  });
+
+  it('should support defaultColor, setColor(), localStorage hydration (including null), controls.color lock, and reset()', () => {
+    const defaultPalette = { dark: ['#38bdf8', '#a78bfa'], light: ['#0284c7', '#7c3aed'] };
+    TestBed.configureTestingModule({
+      providers: [
+        provideSnowfall({
+          alwaysActive: true,
+          storageKey: 'test-color-key',
+          defaultColor: defaultPalette,
+        }),
+      ],
+    });
+
+    const service = TestBed.inject(SnowfallService);
+    expect(service.color()).toEqual(defaultPalette);
+
+    service.setColor('#fde68a');
+    expect(service.color()).toBe('#fde68a');
+    expect(JSON.parse(localStorage.getItem('test-color-key') ?? '{}').color).toBe('#fde68a');
+
+    // Explicit Auto selection (undefined) persists as null
+    service.setColor(undefined);
+    expect(service.color()).toBeUndefined();
+    expect(JSON.parse(localStorage.getItem('test-color-key') ?? '{}').color).toBeNull();
+
+    // Re-hydrating explicit null overrides defaultColor with Auto (undefined)
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSnowfall({
+          alwaysActive: true,
+          storageKey: 'test-color-key',
+          defaultColor: defaultPalette,
+        }),
+      ],
+    });
+    const rehydrated = TestBed.inject(SnowfallService);
+    expect(rehydrated.color()).toBeUndefined();
+
+    rehydrated.reset();
+    expect(rehydrated.color()).toEqual(defaultPalette);
+
+    // Locked controls.color: false ignores setColor and saved color
+    localStorage.setItem('test-color-locked', JSON.stringify({ color: '#ff0000' }));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSnowfall({
+          alwaysActive: true,
+          storageKey: 'test-color-locked',
+          defaultColor: '#bae6fd',
+          controls: { color: false },
+        }),
+      ],
+    });
+    const locked = TestBed.inject(SnowfallService);
+    expect(locked.color()).toBe('#bae6fd');
+    locked.setColor('#000000');
+    expect(locked.color()).toBe('#bae6fd');
   });
 });

@@ -29,6 +29,10 @@ export function provideSnowfall(config?: SnowfallConfig): EnvironmentProviders {
     ...config,
     mode,
     alwaysActive: mode === 'always',
+    defaultColor: config?.defaultColor,
+    colorPresets: config?.colorPresets
+      ? [...config.colorPresets]
+      : [...DEFAULT_SNOWFALL_CONFIG.colorPresets],
     winterMonths: config?.winterMonths
       ? [...config.winterMonths]
       : [...DEFAULT_SNOWFALL_CONFIG.winterMonths],

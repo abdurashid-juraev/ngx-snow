@@ -4,14 +4,15 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Input,
   NgZone,
   PLATFORM_ID,
+  ViewChild,
   computed,
   effect,
   inject,
-  input,
+  signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { SnowfallEngine, SnowfallEngineOptions } from '../../engine/snowfall-engine';
 import {
@@ -20,6 +21,7 @@ import {
   MIN_INTENSITY,
   MIN_SPEED,
   SnowfallArea,
+  SnowfallColor,
   SnowfallShape,
 } from '../../models/snowfall.models';
 import { SnowfallService } from '../../services/snowfall.service';
@@ -36,15 +38,16 @@ import { clamp } from '../../utils/snowfall.utils';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[class.ngx-snowfall-host-contained]': 'contained()',
+    ngSkipHydration: 'true',
+    '[class.ngx-snowfall-host-contained]': 'containedSignal()',
   },
   template: `
-    @if (effectiveEnabled()) {
+    @if (isBrowser && effectiveEnabled()) {
       <canvas
         #snowCanvas
         class="ngx-snowfall-canvas"
-        [class.ngx-snowfall-contained]="contained()"
-        [class.ngx-snowfall-topbar]="!contained() && effectiveArea() === 'topbar'"
+        [class.ngx-snowfall-contained]="containedSignal()"
+        [class.ngx-snowfall-topbar]="!containedSignal() && effectiveArea() === 'topbar'"
         aria-hidden="true"
       ></canvas>
     }
@@ -109,63 +112,176 @@ export class SnowfallComponent {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly isBrowser = isPlatformBrowser(this.platformId);
+  protected readonly isBrowser = isPlatformBrowser(this.platformId);
+
+  protected readonly containedSignal = signal<boolean>(false);
+  private readonly enabledInput = signal<boolean | undefined>(undefined);
+  private readonly areaInput = signal<SnowfallArea | undefined>(undefined);
+  private readonly shapeInput = signal<SnowfallShape | undefined>(undefined);
+  private readonly colorInput = signal<SnowfallColor | undefined>(undefined);
+  private readonly intensityInput = signal<number | undefined>(undefined);
+  private readonly speedInput = signal<number | undefined>(undefined);
+  private readonly interactiveWindInput = signal<boolean | undefined>(undefined);
+  private readonly windGustsInput = signal<boolean | undefined>(undefined);
+  private readonly cursorRepelInput = signal<boolean | undefined>(undefined);
+  private readonly twinkleInput = signal<boolean | undefined>(undefined);
+  private readonly accumulationInput = signal<boolean | undefined>(undefined);
+  private readonly canvasSignal = signal<ElementRef<HTMLCanvasElement> | undefined>(undefined);
 
   /** Renders inside the nearest positioned parent (`position: relative; overflow: hidden`) instead of fixed viewport. */
-  readonly contained = input<boolean>(false);
-  /** Optional override for enabled state. Falls back to `SnowfallService.isEnabled()`. */
-  readonly enabled = input<boolean | undefined>(undefined);
-  /** Optional override for rendering area (`'full'` or `'topbar'`). Falls back to `SnowfallService.area()`. */
-  readonly area = input<SnowfallArea | undefined>(undefined);
-  /** Optional override for snowflake shape (`'crystal'` | `'mixed'` | `'soft'`). Falls back to `SnowfallService.shape()`. */
-  readonly shape = input<SnowfallShape | undefined>(undefined);
-  /** Optional override for density percentage (25–200). Falls back to `SnowfallService.intensity()`. */
-  readonly intensity = input<number | undefined>(undefined);
-  /** Optional override for fall speed percentage (50–200). Falls back to `SnowfallService.speed()`. */
-  readonly speed = input<number | undefined>(undefined);
-  /** Optional override for cursor-driven horizontal wind. Falls back to `SnowfallConfig.interactiveWind`. */
-  readonly interactiveWind = input<boolean | undefined>(undefined);
-  /** Optional override for periodic organic wind gusts. Falls back to `SnowfallConfig.windGusts`. */
-  readonly windGusts = input<boolean | undefined>(undefined);
-  /** Optional override for cursor repulsion around nearby snowflakes. Falls back to `SnowfallConfig.cursorRepel`. */
-  readonly cursorRepel = input<boolean | undefined>(undefined);
-  /** Optional override for gentle crystal twinkling. Falls back to `SnowfallConfig.twinkle`. */
-  readonly twinkle = input<boolean | undefined>(undefined);
-  /** Optional override for subtle bottom snowdrift accumulation. Falls back to `SnowfallConfig.accumulation`. */
-  readonly accumulation = input<boolean | undefined>(undefined);
+  @Input()
+  set contained(value: boolean) {
+    this.containedSignal.set(value);
+  }
+  get contained(): boolean {
+    return this.containedSignal();
+  }
 
-  private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('snowCanvas');
-  protected readonly effectiveEnabled = computed(() => this.enabled() ?? this.service.isEnabled());
-  protected readonly effectiveArea = computed(() => this.area() ?? this.service.area());
-  private readonly effectiveShape = computed(() => this.shape() ?? this.service.shape());
+  /** Optional override for enabled state. Falls back to `SnowfallService.isEnabled()`. */
+  @Input()
+  set enabled(value: boolean | undefined) {
+    this.enabledInput.set(value);
+  }
+  get enabled(): boolean | undefined {
+    return this.enabledInput();
+  }
+
+  /** Optional override for rendering area (`'full'` or `'topbar'`). Falls back to `SnowfallService.area()`. */
+  @Input()
+  set area(value: SnowfallArea | undefined) {
+    this.areaInput.set(value);
+  }
+  get area(): SnowfallArea | undefined {
+    return this.areaInput();
+  }
+
+  /** Optional override for snowflake shape (`'crystal'` | `'mixed'` | `'soft'`). Falls back to `SnowfallService.shape()`. */
+  @Input()
+  set shape(value: SnowfallShape | undefined) {
+    this.shapeInput.set(value);
+  }
+  get shape(): SnowfallShape | undefined {
+    return this.shapeInput();
+  }
+
+  /** Optional override for snowflake color or palette. Falls back to `SnowfallService.color()`. */
+  @Input()
+  set color(value: SnowfallColor | undefined) {
+    this.colorInput.set(value);
+  }
+  get color(): SnowfallColor | undefined {
+    return this.colorInput();
+  }
+
+  /** Optional override for density percentage (25–200). Falls back to `SnowfallService.intensity()`. */
+  @Input()
+  set intensity(value: number | undefined) {
+    this.intensityInput.set(value);
+  }
+  get intensity(): number | undefined {
+    return this.intensityInput();
+  }
+
+  /** Optional override for fall speed percentage (50–200). Falls back to `SnowfallService.speed()`. */
+  @Input()
+  set speed(value: number | undefined) {
+    this.speedInput.set(value);
+  }
+  get speed(): number | undefined {
+    return this.speedInput();
+  }
+
+  /** Optional override for cursor-driven horizontal wind. Falls back to `SnowfallConfig.interactiveWind`. */
+  @Input()
+  set interactiveWind(value: boolean | undefined) {
+    this.interactiveWindInput.set(value);
+  }
+  get interactiveWind(): boolean | undefined {
+    return this.interactiveWindInput();
+  }
+
+  /** Optional override for periodic organic wind gusts. Falls back to `SnowfallConfig.windGusts`. */
+  @Input()
+  set windGusts(value: boolean | undefined) {
+    this.windGustsInput.set(value);
+  }
+  get windGusts(): boolean | undefined {
+    return this.windGustsInput();
+  }
+
+  /** Optional override for cursor repulsion around nearby snowflakes. Falls back to `SnowfallConfig.cursorRepel`. */
+  @Input()
+  set cursorRepel(value: boolean | undefined) {
+    this.cursorRepelInput.set(value);
+  }
+  get cursorRepel(): boolean | undefined {
+    return this.cursorRepelInput();
+  }
+
+  /** Optional override for gentle crystal twinkling. Falls back to `SnowfallConfig.twinkle`. */
+  @Input()
+  set twinkle(value: boolean | undefined) {
+    this.twinkleInput.set(value);
+  }
+  get twinkle(): boolean | undefined {
+    return this.twinkleInput();
+  }
+
+  /** Optional override for subtle bottom snowdrift accumulation. Falls back to `SnowfallConfig.accumulation`. */
+  @Input()
+  set accumulation(value: boolean | undefined) {
+    this.accumulationInput.set(value);
+  }
+  get accumulation(): boolean | undefined {
+    return this.accumulationInput();
+  }
+
+  @ViewChild('snowCanvas')
+  protected set snowCanvasRef(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    this.canvasSignal.set(ref);
+  }
+
+  protected readonly effectiveEnabled = computed(
+    () => this.enabledInput() ?? this.service.isEnabled()
+  );
+  protected readonly effectiveArea = computed(() => this.areaInput() ?? this.service.area());
+  private readonly effectiveShape = computed(() => this.shapeInput() ?? this.service.shape());
+  private readonly effectiveColor = computed(() => this.colorInput() ?? this.service.color());
   private readonly effectiveIntensity = computed(() => {
-    const v = this.intensity();
+    const v = this.intensityInput();
     return v !== undefined ? clamp(v, MIN_INTENSITY, MAX_INTENSITY) : this.service.intensity();
   });
   private readonly effectiveSpeed = computed(() => {
-    const v = this.speed();
+    const v = this.speedInput();
     return v !== undefined ? clamp(v, MIN_SPEED, MAX_SPEED) : this.service.speed();
   });
   private readonly effectiveWind = computed(() =>
-    this.service.prefersReducedMotion() ? false : (this.interactiveWind() ?? this.config.interactiveWind)
+    this.service.prefersReducedMotion()
+      ? false
+      : (this.interactiveWindInput() ?? this.config.interactiveWind)
   );
   private readonly effectiveWindGusts = computed(() =>
-    this.service.prefersReducedMotion() ? false : (this.windGusts() ?? this.config.windGusts)
+    this.service.prefersReducedMotion()
+      ? false
+      : (this.windGustsInput() ?? this.config.windGusts)
   );
   private readonly effectiveCursorRepel = computed(() =>
-    this.service.prefersReducedMotion() ? false : (this.cursorRepel() ?? this.config.cursorRepel)
+    this.service.prefersReducedMotion()
+      ? false
+      : (this.cursorRepelInput() ?? this.config.cursorRepel)
   );
-  private readonly effectiveTwinkle = computed(() => this.twinkle() ?? this.config.twinkle);
+  private readonly effectiveTwinkle = computed(() => this.twinkleInput() ?? this.config.twinkle);
   private readonly effectiveAccumulation = computed(
-    () => this.accumulation() ?? this.config.accumulation
+    () => this.accumulationInput() ?? this.config.accumulation
   );
 
   private readonly engineOptions = computed<SnowfallEngineOptions>(() => ({
     area: this.effectiveArea(),
     shape: this.effectiveShape(),
+    color: this.effectiveColor(),
     intensity: this.effectiveIntensity(),
     speed: this.effectiveSpeed(),
-    contained: this.contained(),
+    contained: this.containedSignal(),
     interactiveWind: this.effectiveWind(),
     windGusts: this.effectiveWindGusts(),
     cursorRepel: this.effectiveCursorRepel(),
@@ -181,7 +297,7 @@ export class SnowfallComponent {
   constructor() {
     effect(() => {
       const enabled = this.effectiveEnabled();
-      const canvasEl = this.canvasRef()?.nativeElement ?? null;
+      const canvasEl = this.canvasSignal()?.nativeElement ?? null;
 
       if (!this.isBrowser) {
         return;

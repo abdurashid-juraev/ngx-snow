@@ -1,5 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import {
+  DEFAULT_SNOWFALL_COLOR_PRESETS,
+  SnowfallColor,
   SnowfallComponent,
   SnowfallLabels,
   SnowfallService,
@@ -16,6 +18,8 @@ const UZ_LABELS: Partial<SnowfallLabels> = {
   shapeCrystal: 'Kristall',
   shapeMixed: 'Aralash',
   shapeSoft: 'Yumshoq',
+  colorLabel: 'Rang',
+  colorAutoLabel: 'Avto',
   intensityLabel: 'Zichlik',
   speedLabel: 'Tezlik',
 };
@@ -40,6 +44,14 @@ export class App {
   protected readonly topbarOnly = signal(false);
   protected readonly containerSnow = signal(true);
   protected readonly containerShape = signal<'crystal' | 'soft'>('crystal');
+  protected readonly containerColorMode = signal<'auto' | 'gold' | 'aurora'>('auto');
+  protected readonly containerColor = computed<SnowfallColor | undefined>(() => {
+    const mode = this.containerColorMode();
+    if (mode === 'auto') {
+      return undefined;
+    }
+    return DEFAULT_SNOWFALL_COLOR_PRESETS.find((preset) => preset.id === mode)?.color;
+  });
   protected readonly copied = signal(false);
   protected readonly copiedInstall = signal(false);
   protected readonly activationMode = signal<'seasonal' | 'range' | 'manual' | 'always'>('seasonal');
@@ -64,10 +76,31 @@ export class App {
   protected readonly effectiveArea = computed(() =>
     this.topbarOnly() ? 'topbar' : this.snowfall.area()
   );
+  protected readonly activeColorSummary = computed(() => {
+    const color = this.snowfall.color();
+    if (color === undefined) {
+      return 'auto';
+    }
+    const serialized = JSON.stringify(color);
+    const matchedPreset = DEFAULT_SNOWFALL_COLOR_PRESETS.find(
+      (preset) => preset.color !== undefined && JSON.stringify(preset.color) === serialized
+    );
+    if (matchedPreset) {
+      return matchedPreset.label;
+    }
+    if (typeof color === 'string') {
+      return color;
+    }
+    if (Array.isArray(color)) {
+      return `palette (${color.length})`;
+    }
+    return 'theme-aware';
+  });
 
   protected readonly generatedCode = computed(() => {
     const area = this.topbarOnly() ? 'topbar' : this.snowfall.area();
     const shape = this.snowfall.shape();
+    const color = this.snowfall.color();
     const intensity = this.snowfall.intensity();
     const speed = this.snowfall.speed();
     const wind = this.interactiveWind();
@@ -101,6 +134,7 @@ export class App {
       ...modeLines,
       `  defaultArea: '${area}',`,
       `  defaultShape: '${shape}',`,
+      ...(color !== undefined ? [`  defaultColor: ${JSON.stringify(color)},`] : []),
       `  defaultIntensity: ${intensity},`,
       `  defaultSpeed: ${speed},`,
       ...(wind ? [`  interactiveWind: true,`] : []),
@@ -176,6 +210,12 @@ export class App {
 
   protected toggleContainerShape(): void {
     this.containerShape.update((current) => (current === 'crystal' ? 'soft' : 'crystal'));
+  }
+
+  protected cycleContainerColor(): void {
+    this.containerColorMode.update((current) =>
+      current === 'auto' ? 'gold' : current === 'gold' ? 'aurora' : 'auto'
+    );
   }
 
   protected setActivationMode(mode: 'seasonal' | 'range' | 'manual' | 'always'): void {

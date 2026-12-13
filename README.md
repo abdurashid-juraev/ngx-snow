@@ -3,15 +3,15 @@
 [![npm version](https://img.shields.io/npm/v/ngx-snow.svg)](https://www.npmjs.com/package/ngx-snow)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb.svg)](https://abdurashid-juraev.github.io/ngx-snow/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Angular](https://img.shields.io/badge/Angular-18%E2%80%9322-dd0031.svg)](https://angular.dev)
+[![Angular](https://img.shields.io/badge/Angular-17%E2%80%9322-dd0031.svg)](https://angular.dev)
 
-A lightweight, zero-dependency HTML5 Canvas 2D winter snowfall overlay and themeable settings panel for **Angular 18–22**.
+A lightweight, zero-dependency HTML5 Canvas 2D winter snowfall overlay and themeable settings panel for **Angular 17–22**.
 
 👉 **[Live Interactive Demo](https://abdurashid-juraev.github.io/ngx-snow/)** · **[npm Package](https://www.npmjs.com/package/ngx-snow)** · **[GitHub Repository](https://github.com/abdurashid-juraev/ngx-snow)**
 
 ## Features
 
-- **Zero external UI dependencies** — requires only `@angular/core` and `@angular/common` (`>=18.0.0`).
+- **Zero external UI dependencies** — requires only `@angular/core` and `@angular/common` (`>=17.0.0`).
 - **High-performance Canvas 2D engine** — 3-layer parallax, 64×64 offscreen sprite cache (6-pointed crystals & soft snow orbs), `setTransform` matrix rendering, `contain: strict` + `translateZ(0)`, and `NgZone.runOutsideAngular`.
 - **Smart performance guards** — desktop 60fps / mobile 45fps cap, Adaptive FPS Guard, automatic pause on `document.hidden`, and View Transition auto-pause (`data-theme-transitioning`).
 - **Auto Dark/Light adaptation** — `MutationObserver` + `prefers-color-scheme` updates snowflake contrast and settings panel colors automatically.
@@ -49,6 +49,8 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 | `hideSettingsOutOfSeason` | `boolean` | `true` | Hides `<ngx-snowfall-settings />` completely outside winter in `'seasonal'` mode. |
 | `alwaysActive` | `boolean` | `false` | Shorthand for `mode: 'always'`. |
 | `defaultShape` | `'crystal' \| 'mixed' \| 'soft'` | `'mixed'` | Default snowflake style when no saved preference exists. |
+| `defaultColor` | `SnowfallColor` | `undefined` | Custom snowflake color, palette array, or `{ light, dark }` map (`undefined` uses theme-adaptive defaults). |
+| `colorPresets` | `readonly SnowfallColorPreset[]` | `DEFAULT_SNOWFALL_COLOR_PRESETS` | Swatch presets shown in `<ngx-snowfall-settings />` (`Auto`, `Ice`, `Gold`, `Rose`, `Aurora`). |
 | `defaultArea` | `'full' \| 'topbar'` | `'full'` | Default viewport area (`topbar` renders a `150px` gradient-masked strip). |
 | `defaultIntensity` | `number` | `100` | Default density percentage (`25`–`200`). |
 | `defaultSpeed` | `number` | `100` | Default fall speed percentage (`50`–`200`). |
@@ -60,7 +62,7 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 | `cursorRepel` | `boolean` | `false` | Enables cursor repulsion that softly scatters nearby snowflakes on fine-pointer devices. |
 | `twinkle` | `boolean` | `false` | Enables gentle opacity twinkling on crystal snowflakes. |
 | `accumulation` | `boolean` | `false` | Enables subtle bottom-edge snowdrift accumulation (skipped in `'topbar'` area). |
-| `controls` | `Partial<SnowfallControls>` | `{ area: true, shape: true, intensity: true, speed: true }` | Controls which settings are visible in `<ngx-snowfall-settings />`; `false` locks the setting to its default. |
+| `controls` | `Partial<SnowfallControls>` | `{ area: true, shape: true, color: true, intensity: true, speed: true }` | Controls which settings are visible in `<ngx-snowfall-settings />`; `false` locks the setting to its default. |
 | `persist` | `boolean` | `true` | Enables/disables `localStorage` persistence. |
 
 ### `SnowfallService` (Signal-Based)
@@ -71,6 +73,7 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 | `intensity` | `Signal<number>` | Current density percentage (`25`–`200`). |
 | `speed` | `Signal<number>` | Current fall speed percentage (`50`–`200`). |
 | `shape` | `Signal<SnowfallShape>` | Current shape (`'crystal' \| 'mixed' \| 'soft'`). |
+| `color` | `Signal<SnowfallColor \| undefined>` | Current custom color/palette, or `undefined` for Auto theme-adaptive snow. |
 | `area` | `Signal<SnowfallArea>` | Current area (`'full' \| 'topbar'`). |
 | `isWinterSeason` | `Signal<boolean>` | `true` if `alwaysActive` or current month is in `winterMonths`. |
 | `prefersReducedMotion` | `Signal<boolean>` | Reflects `(prefers-reduced-motion: reduce)`. |
@@ -79,13 +82,14 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 | `setIntensity(v)` | `(value: number) => void` | Clamps (`25`–`200`) and sets density. |
 | `setSpeed(v)` | `(value: number) => void` | Clamps (`50`–`200`) and sets speed. |
 | `setShape(v)` | `(shape: SnowfallShape) => void` | Sets snowflake shape. |
+| `setColor(v)` | `(color: SnowfallColor \| undefined) => void` | Sets custom color/palette (or `undefined` for Auto). |
 | `setArea(v)` | `(area: SnowfallArea) => void` | Sets rendering area. |
 | `reset()` | `() => void` | Clears saved preferences and restores defaults. |
 
 ### Components
 
-- **`<ngx-snowfall [contained]="..." [enabled]="..." [area]="..." [shape]="..." [intensity]="..." [speed]="..." [interactiveWind]="..." [windGusts]="..." [cursorRepel]="..." [twinkle]="..." [accumulation]="..." />`** — Renders the Canvas 2D overlay (`fixed` `z-index: 50` by default, or `absolute` inside a positioned parent when `[contained]="true"`). All inputs are optional overrides over `SnowfallService` / `SnowfallConfig`.
-- **`<ngx-snowfall-settings [labels]="..." [showArea]="..." [showShape]="..." [showIntensity]="..." [showSpeed]="..." />`** — Renders the toggle switch and visible controls (`Area`, `Shape`, `Density`, `Speed`). Hidden controls fall back to `SnowfallConfig.controls`. Pass `Partial<SnowfallLabels>` to customize any label.
+- **`<ngx-snowfall [contained]="..." [enabled]="..." [area]="..." [shape]="..." [color]="..." [intensity]="..." [speed]="..." [interactiveWind]="..." [windGusts]="..." [cursorRepel]="..." [twinkle]="..." [accumulation]="..." />`** — Renders the Canvas 2D overlay (`fixed` `z-index: 50` by default, or `absolute` inside a positioned parent when `[contained]="true"`). All inputs are optional overrides over `SnowfallService` / `SnowfallConfig`.
+- **`<ngx-snowfall-settings [labels]="..." [showArea]="..." [showShape]="..." [showColor]="..." [colorPresets]="..." [showIntensity]="..." [showSpeed]="..." />`** — Renders the toggle switch and visible controls (`Area`, `Shape`, `Color`, `Density`, `Speed`). Hidden controls fall back to `SnowfallConfig.controls`. Pass `Partial<SnowfallLabels>` to customize any label.
 
 ### Seasonal Auto-Off vs. Manual Mode
 
@@ -94,6 +98,29 @@ imports: [SnowfallComponent, SnowfallSettingsComponent]
 
 ```ts
 provideSnowfall({ mode: 'manual' })
+```
+
+### Custom Colors & Palettes
+
+Pass a single color, a multi-color palette array, or theme-specific `{ light, dark }` colors via `provideSnowfall()`, `SnowfallService.setColor()`, or `<ngx-snowfall [color]="..." />` (bottom `accumulation` snowdrifts automatically adapt to the active palette as well):
+
+```ts
+// app.config.ts
+provideSnowfall({
+  defaultColor: {
+    dark: ['#38bdf8', '#a78bfa', '#34d399'],
+    light: ['#0284c7', '#7c3aed', '#059669'],
+  },
+  colorPresets: [
+    { id: 'auto', label: 'Auto', color: undefined },
+    { id: 'brand', label: 'Brand', color: '#f59e0b' },
+  ],
+})
+```
+
+```html
+<!-- Or override per component -->
+<ngx-snowfall [contained]="true" [color]="['#fde68a', '#f59e0b']" />
 ```
 
 ### Container Mode (Hero / Card)

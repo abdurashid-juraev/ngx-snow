@@ -29,5 +29,8 @@ jobs:
       - name: Build ngx-snow library
         run: npx ng build ngx-snow
 
+      - name: Verify Angular 17–22 Partial Ivy compatibility
+        run: npm run verify:compat
+
       - name: Build demo application
         run: npx ng build demo

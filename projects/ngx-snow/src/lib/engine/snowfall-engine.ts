@@ -1,5 +1,6 @@
-import { SnowfallArea, SnowfallShape } from '../models/snowfall.models';
-import { SnowfallSpriteCache, getSnowfallSprites } from '../utils/snowfall-sprites';
+import { SnowfallArea, SnowfallColor, SnowfallShape } from '../models/snowfall.models';
+import { areSnowfallColorsEqual, resolvePaletteForTheme } from '../utils/snowfall-color.utils';
+import { SnowfallSpriteCache, getSnowfallSpritePalette } from '../utils/snowfall-sprites';
 import { isLowEndDevice, isMobileViewport } from '../utils/snowfall.utils';
 import { AdaptiveFpsGuard } from './adaptive-fps-guard';
 import { SnowfallThemeObserver } from './snowfall-theme-observer';
@@ -8,6 +9,7 @@ import { SnowdriftLayer } from './snowdrift-layer';
 export interface SnowfallEngineOptions {
   area: SnowfallArea;
   shape: SnowfallShape;
+  color?: SnowfallColor;
   intensity: number;
   speed: number;
   contained: boolean;
@@ -37,6 +39,7 @@ interface Snowflake {
   twinklePhase: number;
   twinkleSpeed: number;
   kind: 'crystal' | 'soft';
+  colorIndex: number;
 }
 
 const SPRITE_DRAW_SIZE = 64;
@@ -121,7 +124,8 @@ const TWINKLE_PARAMS = {
  */
 export class SnowfallEngine {
   private ctx: CanvasRenderingContext2D | null = null;
-  private sprites: SnowfallSpriteCache | null = null;
+  private spritePalette: readonly SnowfallSpriteCache[] = [];
+  private resolvedColors: readonly string[] | null = null;
   private flakes: Snowflake[] = [];
   private options: SnowfallEngineOptions;
 
@@ -183,8 +187,7 @@ export class SnowfallEngine {
       {
         onDarkModeChange: (isDark) => {
           this.isDark = isDark;
-          this.sprites = getSnowfallSprites(isDark);
-          this.driftLayer.invalidateGradient();
+          this.refreshSprites();
         },
         onTransitionChange: (isTransitioning) => {
           this.isThemeTransitioning = isTransitioning;
@@ -194,7 +197,7 @@ export class SnowfallEngine {
     );
     this.isDark = this.themeObserver.dark;
     this.isThemeTransitioning = this.themeObserver.transitioning;
-    this.sprites = getSnowfallSprites(this.isDark);
+    this.refreshSprites();
     this.themeObserver.start();
 
     this.updateCanvasDimensions(false);
@@ -213,12 +216,17 @@ export class SnowfallEngine {
 
   update(patch: Partial<SnowfallEngineOptions>): void {
     const prevContained = this.options.contained;
+    const prevColor = this.options.color;
     const prevNeedsPointer = this.needsPointerListener();
     const prevAccumulation = this.isAccumulationActive();
     this.options = { ...this.options, ...patch };
 
     if (!this.ctx) {
       return;
+    }
+
+    if (!areSnowfallColorsEqual(prevColor, this.options.color)) {
+      this.refreshSprites();
     }
 
     if (prevContained !== this.options.contained) {
@@ -273,7 +281,8 @@ export class SnowfallEngine {
     this.canvas.height = 0;
 
     this.ctx = null;
-    this.sprites = null;
+    this.spritePalette = [];
+    this.resolvedColors = null;
     this.flakes = [];
     this.width = 0;
     this.height = 0;
@@ -388,6 +397,7 @@ export class SnowfallEngine {
 
     for (let i = 0; i < this.flakes.length; i++) {
       this.flakes[i].kind = this.resolveFlakeKind(this.options.shape, i);
+      this.flakes[i].colorIndex = i;
     }
   }
 
@@ -416,7 +426,14 @@ export class SnowfallEngine {
       twinklePhase: Math.random() * Math.PI * 2,
       twinkleSpeed: TWINKLE_PARAMS.minSpeed + Math.random() * TWINKLE_PARAMS.speedRange,
       kind: this.resolveFlakeKind(this.options.shape, Math.floor(Math.random() * 10)),
+      colorIndex: Math.floor(Math.random() * 16),
     };
+  }
+
+  private refreshSprites(): void {
+    this.resolvedColors = resolvePaletteForTheme(this.options.color, this.isDark);
+    this.spritePalette = getSnowfallSpritePalette(this.isDark, this.resolvedColors);
+    this.driftLayer.invalidateGradient();
   }
 
   private resolveFlakeKind(shape: SnowfallShape, index: number): 'crystal' | 'soft' {
@@ -430,7 +447,13 @@ export class SnowfallEngine {
   }
 
   private isPaused(): boolean {
-    return document.hidden || this.isThemeTransitioning || !this.isInViewport || !this.ctx || !this.sprites;
+    return (
+      document.hidden ||
+      this.isThemeTransitioning ||
+      !this.isInViewport ||
+      !this.ctx ||
+      this.spritePalette.length === 0
+    );
   }
 
   private syncLoopState(): void {
@@ -472,8 +495,9 @@ export class SnowfallEngine {
 
   private renderFrame(dt: number): void {
     const ctx = this.ctx;
-    const sprites = this.sprites;
-    if (!ctx || !sprites) {
+    const palette = this.spritePalette;
+    const paletteLen = palette.length;
+    if (!ctx || paletteLen === 0) {
       return;
     }
 
@@ -502,7 +526,8 @@ export class SnowfallEngine {
 
       ctx.globalAlpha = alpha;
       ctx.setTransform(cos, sin, -sin, cos, flake.x * dpr, flake.y * dpr);
-      const sprite = flake.kind === 'crystal' ? sprites.crystal : sprites.soft;
+      const spriteSet = paletteLen === 1 ? palette[0] : palette[flake.colorIndex % paletteLen];
+      const sprite = flake.kind === 'crystal' ? spriteSet.crystal : spriteSet.soft;
       ctx.drawImage(sprite, -SPRITE_HALF, -SPRITE_HALF);
     }
 
@@ -510,7 +535,7 @@ export class SnowfallEngine {
 
     if (accumActive && this.driftLayer.active) {
       this.driftLayer.relax(dt, this.height, this.options.contained);
-      this.driftLayer.render(ctx, this.width, this.height, dpr, this.isDark);
+      this.driftLayer.render(ctx, this.width, this.height, dpr, this.isDark, this.resolvedColors);
     }
   }
 

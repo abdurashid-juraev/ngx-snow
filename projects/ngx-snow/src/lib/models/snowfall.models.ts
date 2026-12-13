@@ -7,6 +7,26 @@ export type SnowfallArea = 'full' | 'topbar';
 /** Activation mode for winter snowfall. */
 export type SnowfallMode = 'seasonal' | 'manual' | 'always';
 
+/** A single CSS color or an array palette of CSS colors. */
+export type SnowfallColorValue = string | readonly string[];
+
+/** Theme-specific colors for light and dark modes. */
+export interface SnowfallThemeColor {
+  light?: SnowfallColorValue;
+  dark?: SnowfallColorValue;
+}
+
+/** Custom color or palette configuration (single color, palette, or theme-aware map). */
+export type SnowfallColor = SnowfallColorValue | SnowfallThemeColor;
+
+/** Preset entry displayed in `<ngx-snowfall-settings />` color swatch picker. */
+export interface SnowfallColorPreset {
+  id: string;
+  label: string;
+  color?: SnowfallColor;
+  swatch?: string;
+}
+
 /** Exact calendar date range (`'MM-DD'`) for seasonal activation. */
 export interface SnowfallSeasonRange {
   start: string;
@@ -17,6 +37,7 @@ export interface SnowfallSeasonRange {
 export interface SnowfallControls {
   area: boolean;
   shape: boolean;
+  color: boolean;
   intensity: boolean;
   speed: boolean;
 }
@@ -35,6 +56,10 @@ export interface SnowfallConfig {
   alwaysActive?: boolean;
   /** Default snowflake shape when no saved preference exists. Default: `'mixed'`. */
   defaultShape?: SnowfallShape;
+  /** Default custom snowflake color or palette. `undefined` uses theme-adaptive defaults. */
+  defaultColor?: SnowfallColor;
+  /** Swatch presets displayed in `<ngx-snowfall-settings />`. */
+  colorPresets?: readonly SnowfallColorPreset[];
   /** Default rendering area when no saved preference exists. Default: `'full'`. */
   defaultArea?: SnowfallArea;
   /** Default intensity percentage (25–200). Default: `100`. */
@@ -64,9 +89,12 @@ export interface SnowfallConfig {
 }
 
 /** Fully resolved snowfall configuration with all defaults applied. */
-export type ResolvedSnowfallConfig = Required<Omit<SnowfallConfig, 'controls' | 'seasonRange'>> & {
+export type ResolvedSnowfallConfig = Required<
+  Omit<SnowfallConfig, 'controls' | 'seasonRange' | 'defaultColor'>
+> & {
   controls: SnowfallControls;
   seasonRange: SnowfallSeasonRange | undefined;
+  defaultColor: SnowfallColor | undefined;
 };
 
 /** Persisted user preference state for snowfall. */
@@ -76,6 +104,7 @@ export interface SnowfallSettingsState {
   speed: number;
   shape: SnowfallShape;
   area: SnowfallArea;
+  color?: SnowfallColor | null;
 }
 
 /** Customizable i18n labels for `<ngx-snowfall-settings />`. */
@@ -89,6 +118,8 @@ export interface SnowfallLabels {
   shapeCrystal: string;
   shapeMixed: string;
   shapeSoft: string;
+  colorLabel: string;
+  colorAutoLabel: string;
   intensityLabel: string;
   speedLabel: string;
 }
@@ -101,9 +132,42 @@ export const MAX_SPEED = 200;
 export const DEFAULT_SNOWFALL_CONTROLS: SnowfallControls = {
   area: true,
   shape: true,
+  color: true,
   intensity: true,
   speed: true,
 };
+
+export const DEFAULT_SNOWFALL_COLOR_PRESETS: readonly SnowfallColorPreset[] = [
+  {
+    id: 'auto',
+    label: 'Auto',
+    color: undefined,
+    swatch: 'linear-gradient(135deg, #ffffff 50%, #60a5fa 50%)',
+  },
+  {
+    id: 'ice',
+    label: 'Ice',
+    color: { dark: '#bae6fd', light: '#0284c7' },
+  },
+  {
+    id: 'gold',
+    label: 'Gold',
+    color: { dark: '#fde68a', light: '#d97706' },
+  },
+  {
+    id: 'rose',
+    label: 'Rose',
+    color: { dark: '#fbcfe8', light: '#db2777' },
+  },
+  {
+    id: 'aurora',
+    label: 'Aurora',
+    color: {
+      dark: ['#38bdf8', '#a78bfa', '#34d399'],
+      light: ['#0284c7', '#7c3aed', '#059669'],
+    },
+  },
+];
 
 export const DEFAULT_SNOWFALL_CONFIG: ResolvedSnowfallConfig = {
   mode: 'seasonal',
@@ -112,6 +176,8 @@ export const DEFAULT_SNOWFALL_CONFIG: ResolvedSnowfallConfig = {
   hideSettingsOutOfSeason: true,
   alwaysActive: false,
   defaultShape: 'mixed',
+  defaultColor: undefined,
+  colorPresets: DEFAULT_SNOWFALL_COLOR_PRESETS,
   defaultArea: 'full',
   defaultIntensity: 100,
   defaultSpeed: 100,
@@ -137,6 +203,8 @@ export const DEFAULT_SNOWFALL_LABELS: SnowfallLabels = {
   shapeCrystal: 'Crystal',
   shapeMixed: 'Mixed',
   shapeSoft: 'Soft',
+  colorLabel: 'Color',
+  colorAutoLabel: 'Auto',
   intensityLabel: 'Density',
   speedLabel: 'Speed',
 };

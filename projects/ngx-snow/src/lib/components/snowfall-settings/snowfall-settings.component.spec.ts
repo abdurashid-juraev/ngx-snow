@@ -27,6 +27,7 @@ describe('SnowfallSettingsComponent', () => {
   });
 
   it('should hide settings body when snowfall is disabled', () => {
+    expect(fixture.nativeElement.getAttribute('ngskiphydration')).toBe('true');
     expect(service.isEnabled()).toBe(false);
     expect(fixture.nativeElement.querySelector('.ngx-snow-body')).toBeNull();
   });
@@ -91,11 +92,50 @@ describe('SnowfallSettingsComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Crystal');
 
     fixture.componentRef.setInput('showShape', false);
+    fixture.componentRef.setInput('showColor', false);
     fixture.componentRef.setInput('showIntensity', false);
     fixture.componentRef.setInput('showSpeed', false);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.ngx-snow-body')).toBeNull();
+  });
+
+  it('should render color swatches, update service color on click, and support custom [colorPresets]', () => {
+    service.setEnabled(true);
+    fixture.detectChanges();
+
+    const swatches = Array.from(
+      fixture.nativeElement.querySelectorAll('.ngx-snow-swatch-btn')
+    ) as HTMLButtonElement[];
+    expect(swatches.length).toBe(5);
+    expect(swatches[0].getAttribute('aria-pressed')).toBe('true');
+
+    const goldDot = swatches[2].querySelector('.ngx-snow-swatch-dot') as HTMLElement;
+    expect(goldDot.style.getPropertyValue('--ngx-swatch-light')).toBe('#d97706');
+    expect(goldDot.style.getPropertyValue('--ngx-swatch-dark')).toBe('#fde68a');
+
+    swatches[2].click(); // Gold
+    fixture.detectChanges();
+    expect(service.color()).toEqual({ dark: '#fde68a', light: '#d97706' });
+    expect(swatches[2].getAttribute('aria-pressed')).toBe('true');
+
+    fixture.componentRef.setInput('colorPresets', [
+      { id: 'brand', label: 'Brand', color: '#10b981' },
+      { id: 'warm', label: 'Warm', color: ['#f59e0b', '#ef4444'] },
+    ]);
+    fixture.detectChanges();
+
+    const customSwatches = Array.from(
+      fixture.nativeElement.querySelectorAll('.ngx-snow-swatch-btn')
+    ) as HTMLButtonElement[];
+    expect(customSwatches.length).toBe(2);
+    customSwatches[0].click();
+    fixture.detectChanges();
+    expect(service.color()).toBe('#10b981');
+
+    fixture.componentRef.setInput('showColor', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.ngx-snow-swatch-btn').length).toBe(0);
   });
 
   it('should hide entire settings panel when seasonal mode is out of season', async () => {

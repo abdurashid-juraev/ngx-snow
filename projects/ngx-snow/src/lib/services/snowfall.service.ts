@@ -6,10 +6,12 @@ import {
   MIN_INTENSITY,
   MIN_SPEED,
   SnowfallArea,
+  SnowfallColor,
   SnowfallSettingsState,
   SnowfallShape,
 } from '../models/snowfall.models';
 import { SNOWFALL_CONFIG } from '../tokens/snowfall.token';
+import { isValidSnowfallColor } from '../utils/snowfall-color.utils';
 import { clamp, isValidArea, isValidShape, parseMonthDay } from '../utils/snowfall.utils';
 
 /**
@@ -32,6 +34,7 @@ export class SnowfallService {
   private readonly _speed = signal<number>(clamp(this.config.defaultSpeed, MIN_SPEED, MAX_SPEED));
   private readonly _shape = signal<SnowfallShape>(this.config.defaultShape);
   private readonly _area = signal<SnowfallArea>(this.config.defaultArea);
+  private readonly _color = signal<SnowfallColor | undefined>(this.config.defaultColor);
 
   /** Whether snowfall is currently enabled. */
   readonly isEnabled = this._isEnabled.asReadonly();
@@ -43,6 +46,8 @@ export class SnowfallService {
   readonly shape = this._shape.asReadonly();
   /** Active viewport rendering area. */
   readonly area = this._area.asReadonly();
+  /** Active custom snowflake color/palette, or `undefined` for theme-adaptive defaults. */
+  readonly color = this._color.asReadonly();
   /** Whether the current month is within `winterMonths` or `alwaysActive` is enabled. */
   readonly isWinterSeason = this._isWinterSeason.asReadonly();
   /** Whether the OS/browser requests reduced motion. */
@@ -107,6 +112,18 @@ export class SnowfallService {
     this.persistState();
   }
 
+  /** Sets custom snowflake color/palette (or `undefined` for Auto) and persists the choice. */
+  setColor(color: SnowfallColor | undefined): void {
+    if (!this.config.controls.color) {
+      return;
+    }
+    if (color !== undefined && !isValidSnowfallColor(color)) {
+      return;
+    }
+    this._color.set(color);
+    this.persistState();
+  }
+
   /** Clears saved preferences and restores configured defaults. */
   reset(): void {
     this.clearPersistedState();
@@ -115,6 +132,7 @@ export class SnowfallService {
     this._speed.set(clamp(this.config.defaultSpeed, MIN_SPEED, MAX_SPEED));
     this._shape.set(this.config.defaultShape);
     this._area.set(this.config.defaultArea);
+    this._color.set(this.config.defaultColor);
   }
 
   private computeDefaultEnabled(): boolean {
@@ -207,6 +225,13 @@ export class SnowfallService {
       if (this.config.controls.area && isValidArea(saved.area)) {
         this._area.set(saved.area);
       }
+      if (this.config.controls.color) {
+        if (saved.color === null) {
+          this._color.set(undefined);
+        } else if (isValidSnowfallColor(saved.color)) {
+          this._color.set(saved.color);
+        }
+      }
       return;
     }
 
@@ -242,6 +267,7 @@ export class SnowfallService {
         speed: this._speed(),
         shape: this._shape(),
         area: this._area(),
+        color: this._color() ?? null,
       };
       window.localStorage.setItem(this.config.storageKey, JSON.stringify(payload));
     } catch {

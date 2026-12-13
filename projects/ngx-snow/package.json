@@ -1,7 +1,7 @@
 {
   "name": "ngx-snow",
   "version": "1.1.0",
-  "description": "Lightweight, zero-dependency HTML5 Canvas 2D winter snowfall effect and settings panel for Angular 18–22.",
+  "description": "Lightweight, zero-dependency HTML5 Canvas 2D winter snowfall effect and settings panel for Angular 17–22.",
   "author": "Abdurashid <80646202+abdurashid-juraev@users.noreply.github.com>",
   "license": "MIT",
   "homepage": "https://abdurashid-juraev.github.io/ngx-snow/",
@@ -31,8 +31,8 @@
     "ssr"
   ],
   "peerDependencies": {
-    "@angular/common": ">=18.0.0",
-    "@angular/core": ">=18.0.0"
+    "@angular/common": ">=17.0.0",
+    "@angular/core": ">=17.0.0"
   },
   "sideEffects": false,
   "exports": {
