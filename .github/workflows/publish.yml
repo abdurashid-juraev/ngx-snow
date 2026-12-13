@@ -13,6 +13,9 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -38,4 +41,6 @@ jobs:
 
       - name: Publish ngx-snow to npm (Trusted Publisher OIDC)
         working-directory: dist/ngx-snow
-        run: npm publish --provenance --access public
+        run: |
+          npm --version
+          npm publish --provenance --access public --loglevel=verbose
