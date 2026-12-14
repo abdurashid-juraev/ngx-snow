@@ -33,14 +33,56 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify package version
+        run: |
+          PKG_VERSION=$(node -p "require('./projects/ngx-snow/package.json').version")
+          echo "PKG_VERSION=${PKG_VERSION}" >> "$GITHUB_ENV"
+          echo "Detected ngx-snow version: ${PKG_VERSION}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${PKG_VERSION}" ]; then
+            echo "::error::Git tag (${GITHUB_REF_NAME}) does not match projects/ngx-snow/package.json version (v${PKG_VERSION})."
+            exit 1
+          fi
+
       - name: Run library unit tests
         run: npx ng test ngx-snow --watch=false
 
       - name: Build ngx-snow library
         run: npx ng build ngx-snow
 
+      - name: Verify Angular 17 compatibility
+        run: npm run verify:compat
+
       - name: Publish ngx-snow to npm (Trusted Publisher OIDC)
         working-directory: dist/ngx-snow
         run: |
           npm --version
           npm publish --provenance --access public --loglevel=verbose
+
+      - name: Verify npm publication
+        run: |
+          TARGET="ngx-snow@${PKG_VERSION}"
+          MAX_ATTEMPTS=15
+          SLEEP_SECONDS=20
+
+          for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+            PUBLISHED_VERSION=$(npm view "${TARGET}" version 2>/dev/null || true)
+            if [ "${PUBLISHED_VERSION}" = "${PKG_VERSION}" ]; then
+              echo "✅ ${TARGET} is live on the public npm registry!"
+              {
+                echo "### npm Publish Summary"
+                echo "- **Package:** \`${TARGET}\`"
+                echo "- **Status:** Published & publicly available (verified on attempt ${attempt}/${MAX_ATTEMPTS})"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Attempt ${attempt}/${MAX_ATTEMPTS}: ${TARGET} not publicly visible yet (likely in npm automated review). Waiting ${SLEEP_SECONDS}s..."
+            sleep "${SLEEP_SECONDS}"
+          done
+
+          echo "::warning::${TARGET} was uploaded, but is still not publicly visible after $((MAX_ATTEMPTS * SLEEP_SECONDS))s. It is likely still in npm's automated review ('Validating'). Check https://www.npmjs.com/package/ngx-snow?activeTab=versions"
+          {
+            echo "### npm Publish Summary"
+            echo "- **Package:** \`${TARGET}\`"
+            echo "- **Status:** Uploaded — still awaiting npm automated review (\`Validating\`)"
+            echo "- **Check:** https://www.npmjs.com/package/ngx-snow?activeTab=versions"
+          } >> "$GITHUB_STEP_SUMMARY"
